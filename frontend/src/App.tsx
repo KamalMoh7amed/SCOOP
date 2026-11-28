@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
+import { useI18n } from './i18n'
 import { getAuth, setAuth, type Auth } from './api'
 import Home from './pages/Home'
 import Register from './pages/Register'
@@ -16,6 +17,7 @@ import QuizEditor from './admin/QuizEditor'
 export default function App() {
   const [auth, setA] = useState<Auth | null>(getAuth())
   const nav = useNavigate()
+  const { lang, setLang, t } = useI18n()
   const login = (a: Auth) => { setAuth(a); setA(a); nav(a.role === 'Admin' ? '/admin' : '/me') }
   const logout = () => { setAuth(null); setA(null); nav('/') }
   const admin = (el: React.ReactElement) => (auth?.role === 'Admin' ? el : <Navigate to="/login" />)
@@ -24,12 +26,13 @@ export default function App() {
   return (
     <>
       <nav className="nav">
-        <Link to="/" className="brand"><span className="icon">event</span>Events</Link>
-        {auth?.role === 'Admin' && <Link to="/admin"><span className="icon">dashboard</span> Admin</Link>}
-        {auth?.role === 'User' && <Link to="/me"><span className="icon">confirmation_number</span> My events</Link>}
+        <Link to="/" className="brand"><span className="icon">event</span>{t('Events')}</Link>
+        {auth?.role === 'Admin' && <Link to="/admin"><span className="icon">dashboard</span> {t('Admin')}</Link>}
+        {auth?.role === 'User' && <Link to="/me"><span className="icon">confirmation_number</span> {t('My events')}</Link>}
+        <button className="btn ghost sm" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}><span className="icon">translate</span>{lang === 'ar' ? 'English' : 'العربية'}</button>
         {auth
-          ? <button className="btn ghost sm" onClick={logout}><span className="icon">logout</span>Log out</button>
-          : <Link to="/login"><span className="icon">login</span> Log in</Link>}
+          ? <button className="btn ghost sm" onClick={logout}><span className="icon">logout</span>{t('Log out')}</button>
+          : <Link to="/login"><span className="icon">login</span> {t('Log in')}</Link>}
       </nav>
       <div className="container">
         <Routes>

@@ -1,3 +1,4 @@
+import { useT } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
@@ -7,6 +8,7 @@ type State = any
 
 export default function Quiz() {
   const { id } = useParams()
+  const t = useT()
   const [st, setSt] = useState<State>(null)
   const [sel, setSel] = useState<number | null>(null)
   const [left, setLeft] = useState(0)
@@ -57,9 +59,9 @@ export default function Quiz() {
   if (err) return <div className="error">{err}</div>
   if (!st) return (
     <div className="card" style={{ textAlign: 'center' }}>
-      <h1>Quiz</h1>
-      <p className="muted">The quiz runs in full screen. Leaving full screen or switching tabs is recorded and shown to the admin. Each question has a time limit; unanswered questions count as wrong.</p>
-      <button className="btn" onClick={begin}><span className="icon">fullscreen</span>Start</button>
+      <h1>{t('Quiz')}</h1>
+      <p className="muted">{t('The quiz runs in full screen. Leaving full screen or switching tabs is recorded and shown to the admin. Each question has a time limit; unanswered questions count as wrong.')}</p>
+      <button className="btn" onClick={begin}><span className="icon">fullscreen</span>{t('Start')}</button>
     </div>
   )
   if (st.finished) {
@@ -69,14 +71,14 @@ export default function Quiz() {
   const q = st.question
   return (
     <div className="quiz"><div className="box card">
-      {!fsOk && <div className="error"><span className="icon">warning</span> You left full screen. This was recorded. <button className="btn sm" onClick={() => document.documentElement.requestFullscreen()}>Return</button></div>}
-      <div className="row spread"><span className="badge">Question {st.index + 1} / {st.total}</span><span className="badge warn"><span className="icon">timer</span> {Math.max(left, 0)}s</span></div>
+      {!fsOk && <div className="error"><span className="icon">warning</span> {t('You left full screen. This was recorded.')} <button className="btn sm" onClick={() => document.documentElement.requestFullscreen()}>{t('Return')}</button></div>}
+      <div className="row spread"><span className="badge">{t('Question')} {st.index + 1} / {st.total}</span><span className="badge warn"><span className="icon">timer</span> {Math.max(left, 0)}s</span></div>
       <div className={`timer ${left <= 5 ? 'low' : ''}`}><div style={{ width: `${Math.max(0, (left / q.seconds) * 100)}%` }} /></div>
       <h2>{q.text}</h2>
       {q.options.map((o: string, i: number) => (
         <button key={i} className={`opt ${sel === i ? 'sel' : ''}`} disabled={left <= 0} onClick={() => setSel(i)}>{o}</button>
       ))}
-      <button className="btn" disabled={sel === null || left <= 0} onClick={() => submit(sel)}>Next<span className="icon">arrow_forward</span></button>
+      <button className="btn" disabled={sel === null || left <= 0} onClick={() => submit(sel)}>{t('Next')}<span className="icon flip">arrow_forward</span></button>
     </div></div>
   )
 }

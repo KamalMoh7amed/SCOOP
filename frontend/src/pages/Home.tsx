@@ -1,22 +1,24 @@
+import { useT } from '../i18n'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 
 export default function Home() {
+  const t = useT()
   const [events, setEvents] = useState<any[] | null>(null)
   const [err, setErr] = useState('')
   useEffect(() => { api('/events').then(setEvents).catch(e => setErr(e.message)) }, [])
   return (
     <>
-      <h1>Open events</h1>
+      <h1>{t('Open events')}</h1>
       {err && <div className="error">{err}</div>}
-      {events?.length === 0 && <p className="muted">No events are open for registration right now.</p>}
+      {events?.length === 0 && <p className="muted">{t('No events are open for registration right now.')}</p>}
       <div className="grid">
         {events?.map(e => (
           <div className="card" key={e.id}>
             <div className="row">{e.logoUrl && <img className="logo" src={e.logoUrl} alt="" />}<h2>{e.name}</h2></div>
             <p className="muted">{e.description}</p>
-            <Link className="btn" to={`/events/${e.id}/register`}><span className="icon">how_to_reg</span>Register</Link>
+            <Link className="btn" to={`/events/${e.id}/register`}><span className="icon">how_to_reg</span>{t('Register')}</Link>
           </div>
         ))}
       </div>

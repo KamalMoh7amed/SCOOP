@@ -1,8 +1,10 @@
+import { useT } from '../i18n'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, download } from '../api'
 
 export default function Registrations() {
+  const t = useT()
   const { id } = useParams()
   const [rows, setRows] = useState<any[]>([]); const [fields, setFields] = useState<any[]>([])
   const [mode, setMode] = useState('first_n'); const [n, setN] = useState(100); const [key, setKey] = useState(''); const [value, setValue] = useState('')
@@ -16,28 +18,28 @@ export default function Registrations() {
   }
   return (
     <>
-      <div className="row spread"><h1>Registrations</h1><button className="btn ghost" onClick={() => download(`/events/${id}/registrations.csv`, `registrations-${id}.csv`).catch(e => setErr(e.message))}><span className="icon">download</span>Export CSV</button></div>
+      <div className="row spread"><h1>{t('Registrations')}</h1><button className="btn ghost" onClick={() => download(`/events/${id}/registrations.csv`, `registrations-${id}.csv`).catch(e => setErr(e.message))}><span className="icon">download</span>{t('Export CSV')}</button></div>
       <div className="card row">
-        <strong>Accept pending by rule:</strong>
+        <strong>{t('Accept pending by rule:')}</strong>
         <select style={{ width: 'auto' }} value={mode} onChange={e => setMode(e.target.value)}>
-          <option value="first_n">First N</option><option value="field_equals">Field equals</option><option value="all">All</option>
+          <option value="first_n">{t('First N')}</option><option value="field_equals">{t('Field equals')}</option><option value="all">{t('All')}</option>
         </select>
         {mode === 'first_n' && <input style={{ width: 90 }} type="number" value={n} onChange={e => setN(+e.target.value)} />}
         {mode === 'field_equals' && <>
           <select style={{ width: 'auto' }} value={key} onChange={e => setKey(e.target.value)}><option value="">Field…</option>{fields.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select>
-          <input style={{ width: 160 }} placeholder="Value" value={value} onChange={e => setValue(e.target.value)} />
+          <input style={{ width: 160 }} placeholder={t('Value')} value={value} onChange={e => setValue(e.target.value)} />
         </>}
-        <button className="btn sm" onClick={byRule}><span className="icon">done_all</span>Accept</button>
+        <button className="btn sm" onClick={byRule}><span className="icon">done_all</span>{t('Accept')}</button>
       </div>
       {msg && <div className="success">{msg}</div>}{err && <div className="error">{err}</div>}
       <div className="card" style={{ overflowX: 'auto' }}>
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Quiz exits</th><th>Details</th><th /></tr></thead>
+          <thead><tr><th>{t('Name')}</th><th>{t('Email')}</th><th>{t('Status')}</th><th>{t('Quiz exits')}</th><th>{t('Details')}</th><th /></tr></thead>
           <tbody>
             {rows.map(r => (
               <tr key={r.id}>
                 <td style={{ whiteSpace: 'nowrap' }} dir="auto">{r.name}</td><td>{r.email}</td>
-                <td><span className={`badge ${r.status}`}>{r.status}</span>{r.status === 'Accepted' && (r.emailSent ? <span className="badge" title="Email sent"><span className="icon" style={{ fontSize: 16 }}>mark_email_read</span></span> : <span className="badge Rejected" title={r.emailError || 'Email not sent'}>email failed</span>)}</td>
+                <td><span className={`badge ${r.status}`}>{t(r.status)}</span>{r.status === 'Accepted' && (r.emailSent ? <span className="badge" title="Email sent"><span className="icon" style={{ fontSize: 16 }}>mark_email_read</span></span> : <span className="badge Rejected" title={r.emailError || 'Email not sent'}>{t('email failed')}</span>)}</td>
                 <td>{r.quiz ? <span className={`badge ${r.quiz.exitCount > 0 ? 'warn' : ''}`}>{r.quiz.exitCount} exits · {r.quiz.finished ? `score ${r.quiz.score}` : 'in progress'}</span> : '—'}</td>
                 <td className="muted">{Object.entries(r.data || {}).map(([k, v]) => {
                   const f = fields.find(x => x.key === k)
