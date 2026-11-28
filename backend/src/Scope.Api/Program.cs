@@ -1,14 +1,49 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Scope.Api.Data;
+using Scope.Api.Domain;
+using Scope.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<ScopeDb>(o =>
     o.UseSqlite(builder.Configuration.GetConnectionString("Default") ?? "Data Source=scope.db"));
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection("Jwt"));
+builder.Services.AddSingleton<TokenService>();
+var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidIssuer = jwt.Issuer, ValidAudience = jwt.Issuer,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Key)),
+        ClockSkew = TimeSpan.FromSeconds(10),
+    };
+});
+builder.Services.AddAuthorization();
 builder.Services.AddControllers();
+builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
+    .WithOrigins((builder.Configuration["Cors:Origins"] ?? "http://localhost:5173").Split(','))
+    .AllowAnyHeader().AllowAnyMethod()));
 
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
-    scope.ServiceProvider.GetRequiredService<ScopeDb>().Database.EnsureCreated();
+{
+    var db = scope.ServiceProvider.GetRequiredService<ScopeDb>();
+    db.Database.EnsureCreated();
+    var adminEmail = app.Configuration["Admin:Email"];
+    var adminPassword = app.Configuration["Admin:Password"];
+    if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword)
+        && !db.Users.Any(u => u.Role == Role.Admin))
+    {
+        db.Users.Add(new AppUser { Email = adminEmail.ToLowerInvariant(), Role = Role.Admin, PasswordHash = PasswordHasher.Hash(adminPassword) });
+        db.SaveChanges();
+    }
+}
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 app.Run();
 
