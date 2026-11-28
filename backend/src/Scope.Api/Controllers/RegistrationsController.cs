@@ -18,16 +18,28 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
     const long MaxFile = 5 * 1024 * 1024;
 
     // Public registration: no account needed
-    [HttpPost("api/events/{eventId:int}/register"), RequestSizeLimit(30_000_000)]
+    static bool LooksLike(string ext, byte[] h) => ext switch
+    {
+        ".pdf" => h.Length > 4 && h[0] == 0x25 && h[1] == 0x50 && h[2] == 0x44 && h[3] == 0x46,
+        ".png" => h.Length > 8 && h[0] == 0x89 && h[1] == 0x50 && h[2] == 0x4E && h[3] == 0x47,
+        ".jpg" or ".jpeg" => h.Length > 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF,
+        ".webp" => h.Length > 12 && h[0] == 0x52 && h[1] == 0x49 && h[8] == 0x57 && h[9] == 0x45,
+        _ => false,
+    };
+
+    [HttpPost("api/events/{eventId:int}/register"), RequestSizeLimit(30_000_000), Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("register")]
     public async Task<IActionResult> Register(int eventId, [FromForm] IFormCollection form)
     {
         var ev = await db.Events.Include(e => e.Fields).Include(e => e.Packages).FirstOrDefaultAsync(e => e.Id == eventId);
         if (ev is null) return NotFound();
         if (!ev.IsOpen) return BadRequest(new { error = "Registration is closed" });
 
+        if (ev.RegistrationDeadline is not null && ev.RegistrationDeadline < DateTime.UtcNow) return BadRequest(new { error = "Registration deadline has passed" });
+        if (ev.Capacity is not null && await db.Registrations.CountAsync(r => r.EventId == eventId) >= ev.Capacity) return BadRequest(new { error = "This event is full" });
         var name = form["name"].ToString().Trim();
         var mail = form["email"].ToString().Trim().ToLowerInvariant();
-        if (name.Length == 0 || !mail.Contains('@')) return BadRequest(new { error = "Name and a valid email are required" });
+        if (name.Length is 0 or > 120 || !System.Net.Mail.MailAddress.TryCreate(mail, out var parsed) || parsed.Address != mail || mail.Length > 200)
+            return BadRequest(new { error = "Name and a valid email are required" });
         if (await db.Registrations.AnyAsync(r => r.EventId == eventId && r.Email == mail))
             return Conflict(new { error = "This email is already registered for this event" });
 
@@ -53,6 +65,9 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
                 var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
                 if (!AllowedExt.Contains(ext) || file.Length > MaxFile)
                     return BadRequest(new { error = $"{f.Label}: PDF or image up to 5MB only" });
+                var head = new byte[16];
+                await using (var rs = file.OpenReadStream()) { _ = await rs.ReadAsync(head); }
+                if (!LooksLike(ext, head)) return BadRequest(new { error = $"{f.Label}: file content does not match its type" });
                 var dir = Path.Combine(env.ContentRootPath, "uploads");
                 Directory.CreateDirectory(dir);
                 var stored = $"{Guid.NewGuid():N}{ext}";
@@ -63,6 +78,9 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
             else
             {
                 var v = form[f.Key].ToString().Trim();
+                if (v.Length > 500) return BadRequest(new { error = $"{f.Label} is too long" });
+                if (f.Type == "phone" && v.Length > 0 && !System.Text.RegularExpressions.Regex.IsMatch(v, @"^\+?[0-9 \-]{7,20}$")) return BadRequest(new { error = $"{f.Label}: invalid phone number" });
+                if (f.Type == "number" && v.Length > 0 && !decimal.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, out _)) return BadRequest(new { error = $"{f.Label}: must be a number" });
                 if (v.Length == 0 && f.Required) return BadRequest(new { error = $"{f.Label} is required" });
                 if (f.Type == "select" && v.Length > 0 && !(f.Options ?? "").Split(',').Select(o => o.Trim()).Contains(v))
                     return BadRequest(new { error = $"{f.Label}: invalid choice" });
@@ -136,6 +154,55 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
         var list = chosen.ToList();
         foreach (var r in list) await AcceptOne(r);
         return Ok(new { accepted = list.Count });
+    }
+
+    // Uploaded ID files are private: only an admin can download them.
+    [HttpGet("api/registrations/{id:int}/files/{key}"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> File(int id, string key)
+    {
+        var r = await db.Registrations.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        var data = r is null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(r.DataJson);
+        if (data is null || !data.TryGetValue(key, out var stored) || stored.Contains('/') || stored.Contains('\\') || stored.Contains(".."))
+            return NotFound();
+        var path = Path.Combine(env.ContentRootPath, "uploads", stored);
+        if (!System.IO.File.Exists(path)) return NotFound();
+        var type = Path.GetExtension(stored).ToLowerInvariant() switch
+        { ".pdf" => "application/pdf", ".png" => "image/png", ".webp" => "image/webp", _ => "image/jpeg" };
+        Response.Headers["Content-Disposition"] = $"attachment; filename=\"{stored}\"";
+        return PhysicalFile(path, type);
+    }
+
+    [HttpGet("api/events/{eventId:int}/registrations.csv"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Csv(int eventId)
+    {
+        var ev = await db.Events.AsNoTracking().Include(e => e.Fields).FirstOrDefaultAsync(e => e.Id == eventId);
+        if (ev is null) return NotFound();
+        var rows = await db.Registrations.AsNoTracking().Where(r => r.EventId == eventId).OrderBy(r => r.CreatedAt).ToListAsync();
+        var keys = ev.Fields.OrderBy(f => f.Order).Where(f => f.Type is not ("file" or "image")).ToList();
+        static string Q(string? v)
+        {
+            v ??= ""; if (v.Length > 0 && "=+-@\t\r".Contains(v[0])) v = "'" + v; // block spreadsheet formula injection
+            return "\"" + v.Replace("\"", "\"\"") + "\"";
+        }
+        var sb = new System.Text.StringBuilder("\uFEFF");
+        sb.AppendLine(string.Join(",", new[] { "Name", "Email", "Status", "Created" }.Concat(keys.Select(k => k.Label)).Select(Q)));
+        foreach (var r in rows)
+        {
+            var d = JsonSerializer.Deserialize<Dictionary<string, string>>(r.DataJson) ?? new();
+            sb.AppendLine(string.Join(",", new[] { r.Name, r.Email, r.Status.ToString(), r.CreatedAt.ToString("u") }.Concat(keys.Select(k => d.GetValueOrDefault(k.Key))).Select(Q)));
+        }
+        return File(System.Text.Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", $"registrations-{eventId}.csv");
+    }
+
+    [HttpPost("api/registrations/{id:int}/resend"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Resend(int id)
+    {
+        var r = await db.Registrations.Include(x => x.Event).FirstOrDefaultAsync(x => x.Id == id);
+        if (r is null) return NotFound();
+        if (r.Status != RegistrationStatus.Accepted) return Conflict(new { error = "Not accepted yet" });
+        r.Status = RegistrationStatus.Pending; // AcceptOne re-sends the email
+        await AcceptOne(r);
+        return Ok(new { r.Id });
     }
 
     async Task AcceptOne(Registration r)
