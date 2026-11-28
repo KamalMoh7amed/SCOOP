@@ -1,14 +1,12 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Scope.Api.Middleware;
+using Scope.Application;
+using Scope.Application.Common.Security;
 using Scope.Infrastructure;
 using Scope.Infrastructure.Data;
-using Scope.Domain.Entities;
-using Scope.Application.Common.Security;
-using Scope.Application.DTOs;
-using Scope.Application.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
@@ -22,9 +20,8 @@ if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("
 }
 
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 30_000_000);
+builder.Services.AddApplication(cfg);
 builder.Services.AddInfrastructure(cfg, builder.Environment);
-builder.Services.Configure<JwtOptions>(cfg.GetSection("Jwt"));
-builder.Services.AddSingleton<TokenService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
     o.TokenValidationParameters = new TokenValidationParameters
@@ -58,16 +55,7 @@ using (var scope = app.Services.CreateScope())
     DbSeeder.Seed(scope.ServiceProvider, cfg);
 }
 
-app.Use(async (ctx, next) =>
-{
-    var h = ctx.Response.Headers;
-    h["X-Content-Type-Options"] = "nosniff";
-    h["X-Frame-Options"] = "DENY";
-    h["Referrer-Policy"] = "no-referrer";
-    h["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
-    h["Cache-Control"] = "no-store";
-    await next();
-});
+app.UseMiddleware<SecurityHeadersMiddleware>();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseCors();
 app.UseRateLimiter();
