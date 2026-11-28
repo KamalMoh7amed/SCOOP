@@ -6,6 +6,7 @@ using Scope.Application.Interfaces;
 using Scope.Infrastructure.Data;
 using Scope.Infrastructure.Email;
 using Scope.Infrastructure.Files;
+using Scope.Infrastructure.Repositories;
 
 namespace Scope.Infrastructure;
 
@@ -19,6 +20,10 @@ public static class DependencyInjection
         else
             services.AddSingleton<IEmailSender, LogEmailSender>();
         services.AddSingleton<IFileStorage>(new LocalFileStorage(Path.Combine(env.ContentRootPath, "uploads")));
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IEventRepository, EventRepository>();
+        services.AddScoped<IRegistrationRepository, RegistrationRepository>();
+        services.AddScoped<IQuizRepository, QuizRepository>();
         return services;
     }
 }
