@@ -22,10 +22,10 @@ public class SmtpEmailSender(IConfiguration cfg) : IEmailSender
     {
         using var client = new SmtpClient(cfg["Smtp:Host"], int.Parse(cfg["Smtp:Port"] ?? "587"))
         {
-            EnableSsl = true,
+            EnableSsl = !string.Equals(cfg["Smtp:EnableSsl"], "false", StringComparison.OrdinalIgnoreCase), Timeout = 15000,
             Credentials = new NetworkCredential(cfg["Smtp:User"], cfg["Smtp:Password"]),
         };
-        using var msg = new MailMessage(cfg["Smtp:From"] ?? cfg["Smtp:User"]!, to, subject, htmlBody) { IsBodyHtml = true };
+        using var msg = new MailMessage(cfg["Smtp:From"] ?? cfg["Smtp:User"]!, to, subject.Replace("\r", " ").Replace("\n", " "), htmlBody) { IsBodyHtml = true };
         await client.SendMailAsync(msg);
     }
 }

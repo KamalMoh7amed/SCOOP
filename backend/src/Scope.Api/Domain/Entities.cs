@@ -67,6 +67,8 @@ public class Registration
     public int? UserId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime? DecidedAt { get; set; }
+    public DateTime? EmailSentAt { get; set; }
+    public string? EmailError { get; set; }
 }
 
 public class Quiz

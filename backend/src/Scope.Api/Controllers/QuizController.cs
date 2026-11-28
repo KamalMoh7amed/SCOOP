@@ -82,7 +82,16 @@ public class QuizController(ScopeDb db) : ControllerBase
     {
         var qs = quiz.Questions.OrderBy(q => q.Order).ToList();
         if (a.FinishedAt is not null || a.CurrentIndex >= qs.Count)
-            return new { finished = true, score = a.Score, total = qs.Count };
+        {
+            var unanswered = a.Answers.Count(x => x.SelectedIndex is null) + Math.Max(0, qs.Count - a.Answers.Count);
+            var correct = a.Score;
+            return new
+            {
+                finished = true, score = correct, total = qs.Count, correct, unanswered,
+                wrong = qs.Count - correct - unanswered, percent = qs.Count == 0 ? 0 : (int)Math.Round(100.0 * correct / qs.Count),
+                exitCount = a.ExitCount,
+            };
+        }
         var q = qs[a.CurrentIndex];
         var left = Math.Max(0, (int)Math.Ceiling((a.QuestionStartedAt.AddSeconds(q.Seconds) - now).TotalSeconds));
         return new
@@ -127,6 +136,9 @@ public class QuizController(ScopeDb db) : ControllerBase
         if (quiz is null || reg is null) return NotFound();
         var a = await db.Attempts.Include(x => x.Answers).FirstOrDefaultAsync(x => x.QuizId == quiz.Id && x.UserId == User.UserId());
         if (a is null) return NotFound();
+        var target = quiz.Questions.FirstOrDefault(q => q.Id == dto.QuestionId);
+        if (target is not null && (dto.SelectedIndex < 0 || dto.SelectedIndex >= JsonSerializer.Deserialize<List<string>>(target.OptionsJson)!.Count))
+            return BadRequest(new { error = "Invalid option" });
         QuizEngine.Answer(a, quiz.Questions.OrderBy(q => q.Order).ToList(), dto.QuestionId, dto.SelectedIndex, DateTime.UtcNow);
         await db.SaveChangesAsync();
         return Ok(State(a, quiz, DateTime.UtcNow));

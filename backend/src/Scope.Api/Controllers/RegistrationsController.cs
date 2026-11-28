@@ -110,7 +110,7 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
             var a = attempts.FirstOrDefault(x => x.RegistrationId == r.Id);
             return new
             {
-                r.Id, r.Name, r.Email, Status = r.Status.ToString(), r.CreatedAt, r.PackageId, r.PaymentMethod,
+                r.Id, r.Name, r.Email, Status = r.Status.ToString(), r.CreatedAt, r.PackageId, r.PaymentMethod, EmailSent = r.EmailSentAt != null, r.EmailError,
                 Data = JsonSerializer.Deserialize<Dictionary<string, string>>(r.DataJson),
                 Quiz = a is null ? null : new { a.ExitCount, a.Score, Finished = a.FinishedAt != null },
             };
@@ -123,7 +123,7 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
         var r = await db.Registrations.Include(x => x.Event).FirstOrDefaultAsync(x => x.Id == id);
         if (r is null) return NotFound();
         await AcceptOne(r);
-        return Ok(new { r.Id, Status = r.Status.ToString() });
+        return Ok(new { r.Id, Status = r.Status.ToString(), EmailSent = r.EmailSentAt != null, r.EmailError });
     }
 
     [HttpPost("api/registrations/{id:int}/reject"), Authorize(Roles = "Admin")]
@@ -178,6 +178,7 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
         var ev = await db.Events.AsNoTracking().Include(e => e.Fields).FirstOrDefaultAsync(e => e.Id == eventId);
         if (ev is null) return NotFound();
         var rows = await db.Registrations.AsNoTracking().Where(r => r.EventId == eventId).OrderBy(r => r.CreatedAt).ToListAsync();
+        var atts = await db.Attempts.AsNoTracking().Where(a => db.Quizzes.Any(z => z.Id == a.QuizId && z.EventId == eventId)).ToListAsync();
         var keys = ev.Fields.OrderBy(f => f.Order).Where(f => f.Type is not ("file" or "image")).ToList();
         static string Q(string? v)
         {
@@ -185,11 +186,11 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
             return "\"" + v.Replace("\"", "\"\"") + "\"";
         }
         var sb = new System.Text.StringBuilder("\uFEFF");
-        sb.AppendLine(string.Join(",", new[] { "Name", "Email", "Status", "Created" }.Concat(keys.Select(k => k.Label)).Select(Q)));
+        sb.AppendLine(string.Join(",", new[] { "Name", "Email", "Status", "Created", "Quiz score", "Quiz exits" }.Concat(keys.Select(k => k.Label)).Select(Q)));
         foreach (var r in rows)
         {
             var d = JsonSerializer.Deserialize<Dictionary<string, string>>(r.DataJson) ?? new();
-            sb.AppendLine(string.Join(",", new[] { r.Name, r.Email, r.Status.ToString(), r.CreatedAt.ToString("u") }.Concat(keys.Select(k => d.GetValueOrDefault(k.Key))).Select(Q)));
+            sb.AppendLine(string.Join(",", new[] { r.Name, r.Email, r.Status.ToString(), r.CreatedAt.ToString("u"), atts.FirstOrDefault(a => a.RegistrationId == r.Id)?.Score.ToString(), atts.FirstOrDefault(a => a.RegistrationId == r.Id)?.ExitCount.ToString() }.Concat(keys.Select(k => d.GetValueOrDefault(k.Key))).Select(Q)));
         }
         return File(System.Text.Encoding.UTF8.GetBytes(sb.ToString()), "text/csv", $"registrations-{eventId}.csv");
     }
@@ -227,8 +228,19 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
 
         var baseUrl = cfg["App:FrontendUrl"] ?? "http://localhost:5173";
         var link = rawToken is null ? $"{baseUrl}/login" : $"{baseUrl}/set-password?token={rawToken}";
-        var logo = string.IsNullOrEmpty(r.Event?.LogoUrl) ? "" : $"<img src=\"{System.Net.WebUtility.HtmlEncode(r.Event.LogoUrl)}\" height=\"60\" /><br/>";
-        var body = $"{logo}<p>{System.Net.WebUtility.HtmlEncode(r.Event?.AcceptanceBody ?? "")}</p><p><a href=\"{link}\">{(rawToken is null ? "Log in" : "Create your password")}</a></p>";
-        await email.SendAsync(r.Email, r.Event?.AcceptanceSubject ?? "Accepted", body);
+        Func<string, string> enc = System.Net.WebUtility.HtmlEncode!;
+        var logo = string.IsNullOrEmpty(r.Event?.LogoUrl) ? "" : $"<img src=\"{enc(r.Event.LogoUrl)}\" height=\"60\" alt=\"\" /><br/>";
+        var text = enc(r.Event?.AcceptanceBody ?? "").Replace("\n", "<br/>");
+        var body = $"{logo}<p>{text}</p><p><a href=\"{link}\">{(rawToken is null ? "Log in" : "Create your password")}</a></p>";
+        try
+        {
+            await email.SendAsync(r.Email, r.Event?.AcceptanceSubject ?? "Accepted", body);
+            r.EmailSentAt = DateTime.UtcNow; r.EmailError = null;
+        }
+        catch (Exception ex)
+        {
+            r.EmailError = ex.Message.Length > 300 ? ex.Message[..300] : ex.Message;
+        }
+        await db.SaveChangesAsync();
     }
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
+import QuizResult from './QuizResult'
 
 type State = any
 
@@ -63,7 +64,7 @@ export default function Quiz() {
   )
   if (st.finished) {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
-    return <div className="card" style={{ textAlign: 'center' }}><h1>Done</h1><h2>{st.score} / {st.total}</h2></div>
+    return <QuizResult r={st} />
   }
   const q = st.question
   return (

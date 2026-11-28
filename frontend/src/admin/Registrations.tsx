@@ -36,8 +36,8 @@ export default function Registrations() {
           <tbody>
             {rows.map(r => (
               <tr key={r.id}>
-                <td>{r.name}</td><td>{r.email}</td>
-                <td><span className={`badge ${r.status}`}>{r.status}</span></td>
+                <td style={{ whiteSpace: 'nowrap' }} dir="auto">{r.name}</td><td>{r.email}</td>
+                <td><span className={`badge ${r.status}`}>{r.status}</span>{r.status === 'Accepted' && (r.emailSent ? <span className="badge" title="Email sent"><span className="icon" style={{ fontSize: 16 }}>mark_email_read</span></span> : <span className="badge Rejected" title={r.emailError || 'Email not sent'}>email failed</span>)}</td>
                 <td>{r.quiz ? <span className={`badge ${r.quiz.exitCount > 0 ? 'warn' : ''}`}>{r.quiz.exitCount} exits · {r.quiz.finished ? `score ${r.quiz.score}` : 'in progress'}</span> : '—'}</td>
                 <td className="muted">{Object.entries(r.data || {}).map(([k, v]) => {
                   const f = fields.find(x => x.key === k)
