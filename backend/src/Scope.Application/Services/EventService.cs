@@ -17,6 +17,18 @@ public class EventService(IEventRepository events)
         return e is null ? ServiceResult<PublicEventDto>.NotFound() : ServiceResult<PublicEventDto>.Ok(ToPublic(e));
     }
 
+    /// Full editable representation (includes acceptance email text, which the public DTO deliberately omits).
+    public async Task<ServiceResult<EventDto>> AdminGet(int id)
+    {
+        var e = await events.FindReadOnlyAsync(id);
+        if (e is null) return ServiceResult<EventDto>.NotFound();
+        return ServiceResult<EventDto>.Ok(new EventDto(
+            e.Name, e.Description, e.LogoUrl, e.IsOpen, e.AcceptanceSubject, e.AcceptanceBody,
+            e.Fields.OrderBy(f => f.Order).Select(f => new FieldDto(f.Key, f.Label, f.Type, f.Options, f.Required, f.Order)).ToList(),
+            e.Packages.Select(p => new PackageDto(p.Name, p.Description, p.Price)).ToList(),
+            e.RegistrationDeadline, e.Capacity));
+    }
+
     public async Task<List<AdminEventDto>> AdminList() =>
         (await events.ListAdminWithCountsAsync())
         .Select(x => new AdminEventDto(x.Event.Id, x.Event.Name, x.Event.LogoUrl, x.Event.IsOpen, x.Registrations)).ToList();

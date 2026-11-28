@@ -18,6 +18,9 @@ public class EventsController(EventService events) : ApiControllerBase
     [HttpGet("admin"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> AdminList() => Ok(await events.AdminList());
 
+    [HttpGet("{id:int}/admin"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> AdminGet(int id) => ToResult(await events.AdminGet(id));
+
     [HttpPost, Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(EventDto dto) => ToResult(await events.Create(dto));
 

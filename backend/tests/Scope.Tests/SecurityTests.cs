@@ -104,6 +104,24 @@ public class SecurityTests(Factory f) : IClassFixture<Factory>
         r = await admin.PostAsJsonAsync("/api/events", new { name = "Bad", isOpen = true, fields = new[] { new { key = "email", label = "E", type = "text", options = (string?)null, required = true, order = 0 } } });
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
     }
+
+    [Fact]
+    public async Task AdminEventEndpoint_ReturnsAcceptanceText_AndIsAdminOnly()
+    {
+        var admin = await Admin();
+        var id = await NewEvent(admin, new
+        {
+            name = "Editable", description = "d", logoUrl = (string?)null, isOpen = true,
+            acceptanceSubject = "Custom subject", acceptanceBody = "Custom body",
+            fields = Array.Empty<object>(), packages = Array.Empty<object>(),
+        });
+        var full = await J(await admin.GetAsync($"/api/events/{id}/admin"));
+        Assert.Equal("Custom subject", full.GetProperty("acceptanceSubject").GetString());
+        Assert.Equal("Custom body", full.GetProperty("acceptanceBody").GetString());
+        Assert.Equal(HttpStatusCode.Unauthorized, (await f.CreateClient().GetAsync($"/api/events/{id}/admin")).StatusCode);
+        var publicView = await J(await f.CreateClient().GetAsync($"/api/events/{id}"));
+        Assert.False(publicView.TryGetProperty("acceptanceBody", out _));
+    }
 }
 
 public class LockoutTests(Factory f) : IClassFixture<Factory>
@@ -117,5 +135,4 @@ public class LockoutTests(Factory f) : IClassFixture<Factory>
         var r = await c.PostAsJsonAsync("/api/auth/login", new { email = "admin@test.com", password = "AdminPass123" });
         Assert.Equal((HttpStatusCode)429, r.StatusCode);
     }
-
 }
