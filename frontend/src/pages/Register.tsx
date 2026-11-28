@@ -1,0 +1,54 @@
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { api } from '../api'
+
+export default function Register() {
+  const { id } = useParams()
+  const [ev, setEv] = useState<any>(null)
+  const [err, setErr] = useState('')
+  const [done, setDone] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { api(`/events/${id}`).then(setEv).catch(e => setErr(e.message)) }, [id])
+
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setErr(''); setBusy(true)
+    try {
+      const r = await api(`/events/${id}/register`, { form: new FormData(e.currentTarget) })
+      setDone(r.message)
+    } catch (x: any) { setErr(x.message) } finally { setBusy(false) }
+  }
+
+  if (!ev) return err ? <div className="error">{err}</div> : <p>Loading…</p>
+  if (done) return <div className="card"><div className="success">{done}</div></div>
+  return (
+    <form className="card" onSubmit={submit}>
+      <div className="row">{ev.logoUrl && <img className="logo" src={ev.logoUrl} alt="" />}<h1>{ev.name}</h1></div>
+      <label htmlFor="name">Name</label><input id="name" name="name" required />
+      <label htmlFor="email">Email</label><input id="email" name="email" type="email" required />
+      {ev.fields.map((f: any) => (
+        <div key={f.key}>
+          <label htmlFor={f.key}>{f.label}{f.required && ' *'}</label>
+          {f.type === 'select'
+            ? <select id={f.key} name={f.key} required={f.required} defaultValue="">
+                <option value="" disabled>Choose…</option>
+                {(f.options || '').split(',').map((o: string) => <option key={o.trim()}>{o.trim()}</option>)}
+              </select>
+            : f.type === 'file' || f.type === 'image'
+              ? <input id={f.key} name={f.key} type="file" accept={f.type === 'image' ? 'image/*' : '.pdf,image/*'} required={f.required} />
+              : <input id={f.key} name={f.key} type={f.type === 'phone' ? 'tel' : f.type} required={f.required} />}
+        </div>
+      ))}
+      {ev.packages.length > 0 && <>
+        <label htmlFor="packageId">Package *</label>
+        <select id="packageId" name="packageId" required defaultValue="">
+          <option value="" disabled>Choose…</option>
+          {ev.packages.map((p: any) => <option key={p.id} value={p.id}>{p.name} — {p.price}</option>)}
+        </select>
+        <label htmlFor="paymentMethod">Payment method</label>
+        <input id="paymentMethod" name="paymentMethod" />
+      </>}
+      {err && <div className="error">{err}</div>}
+      <p><button className="btn" disabled={busy}><span className="icon">send</span>{busy ? 'Sending…' : 'Submit'}</button></p>
+    </form>
+  )
+}

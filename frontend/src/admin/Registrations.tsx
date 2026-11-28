@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react'
+import { useParams } from 'react-router-dom'
+import { api } from '../api'
+
+export default function Registrations() {
+  const { id } = useParams()
+  const [rows, setRows] = useState<any[]>([]); const [fields, setFields] = useState<any[]>([])
+  const [mode, setMode] = useState('first_n'); const [n, setN] = useState(100); const [key, setKey] = useState(''); const [value, setValue] = useState('')
+  const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
+  const load = () => api(`/events/${id}/registrations`).then(setRows)
+  useEffect(() => { load(); api(`/events/${id}`).then(e => setFields(e.fields)) }, [id])
+  const act = async (rid: number, what: 'accept' | 'reject') => { setErr(''); try { await api(`/registrations/${rid}/${what}`, { method: 'POST' }); load() } catch (e: any) { setErr(e.message) } }
+  const byRule = async () => {
+    setErr(''); setMsg('')
+    try { const r = await api(`/events/${id}/accept-by-rule`, { body: { mode, n, key, value } }); setMsg(`${r.accepted} accepted`); load() } catch (e: any) { setErr(e.message) }
+  }
+  return (
+    <>
+      <h1>Registrations</h1>
+      <div className="card row">
+        <strong>Accept pending by rule:</strong>
+        <select style={{ width: 'auto' }} value={mode} onChange={e => setMode(e.target.value)}>
+          <option value="first_n">First N</option><option value="field_equals">Field equals</option><option value="all">All</option>
+        </select>
+        {mode === 'first_n' && <input style={{ width: 90 }} type="number" value={n} onChange={e => setN(+e.target.value)} />}
+        {mode === 'field_equals' && <>
+          <select style={{ width: 'auto' }} value={key} onChange={e => setKey(e.target.value)}><option value="">Field…</option>{fields.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select>
+          <input style={{ width: 160 }} placeholder="Value" value={value} onChange={e => setValue(e.target.value)} />
+        </>}
+        <button className="btn sm" onClick={byRule}><span className="icon">done_all</span>Accept</button>
+      </div>
+      {msg && <div className="success">{msg}</div>}{err && <div className="error">{err}</div>}
+      <div className="card" style={{ overflowX: 'auto' }}>
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Status</th><th>Quiz exits</th><th>Details</th><th /></tr></thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.id}>
+                <td>{r.name}</td><td>{r.email}</td>
+                <td><span className={`badge ${r.status}`}>{r.status}</span></td>
+                <td>{r.quiz ? <span className={`badge ${r.quiz.exitCount > 0 ? 'warn' : ''}`}>{r.quiz.exitCount} exits · {r.quiz.finished ? `score ${r.quiz.score}` : 'in progress'}</span> : '—'}</td>
+                <td className="muted">{Object.entries(r.data || {}).map(([k, v]) => `${k}: ${v}`).join(' · ')}</td>
+                <td className="row">
+                  {r.status === 'Pending' && <>
+                    <button className="btn ok sm" onClick={() => act(r.id, 'accept')}><span className="icon">check</span></button>
+                    <button className="btn bad sm" onClick={() => act(r.id, 'reject')}><span className="icon">close</span></button>
+                  </>}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
