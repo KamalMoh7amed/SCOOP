@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Scope.Api.Data;
+using Scope.Domain.Entities;
 using Scope.Api.Services;
 
 namespace Scope.Api.Controllers;
@@ -59,7 +60,7 @@ public class AuthController(ScopeDb db, TokenService tokens, IEmailSender email,
     public async Task<IActionResult> Forgot(ForgotDto dto)
     {
         var mail = (dto.Email ?? "").Trim().ToLowerInvariant();
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == mail && u.Role == Domain.Role.User);
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Email == mail && u.Role == Role.User);
         if (user is not null)
         {
             var raw = TokenService.NewSetupToken();

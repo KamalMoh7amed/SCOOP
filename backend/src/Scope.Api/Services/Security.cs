@@ -3,7 +3,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.IdentityModel.Tokens;
-using Scope.Api.Domain;
+using Scope.Domain.Entities;
 
 namespace Scope.Api.Services;
 

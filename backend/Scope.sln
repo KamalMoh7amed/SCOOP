@@ -11,6 +11,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{1ABEAA97
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Scope.Tests", "tests\Scope.Tests\Scope.Tests.csproj", "{972C50D0-536A-4BA9-9F04-374BB70FA43E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Scope.Domain", "src\Scope.Domain\Scope.Domain.csproj", "{F1C0CF54-DAC9-460F-9220-A0E21588384D}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -28,9 +30,14 @@ Global
 		{972C50D0-536A-4BA9-9F04-374BB70FA43E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{972C50D0-536A-4BA9-9F04-374BB70FA43E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{972C50D0-536A-4BA9-9F04-374BB70FA43E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F1C0CF54-DAC9-460F-9220-A0E21588384D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F1C0CF54-DAC9-460F-9220-A0E21588384D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F1C0CF54-DAC9-460F-9220-A0E21588384D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F1C0CF54-DAC9-460F-9220-A0E21588384D}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{62342310-E61C-4C50-B072-49CF495653B1} = {9FA55854-9E31-4D8E-B327-CB9508519B29}
 		{972C50D0-536A-4BA9-9F04-374BB70FA43E} = {1ABEAA97-BE2B-44F1-BE42-6F4BE7AA5E71}
+		{F1C0CF54-DAC9-460F-9220-A0E21588384D} = {9FA55854-9E31-4D8E-B327-CB9508519B29}
 	EndGlobalSection
 EndGlobal

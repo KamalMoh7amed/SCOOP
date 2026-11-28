@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scope.Api.Data;
-using Scope.Api.Domain;
+using Scope.Domain.Entities;
 using Scope.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);

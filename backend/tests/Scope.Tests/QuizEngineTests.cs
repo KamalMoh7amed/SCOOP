@@ -1,5 +1,5 @@
-using Scope.Api.Domain;
-using Scope.Api.Services;
+using Scope.Domain.Entities;
+using Scope.Domain.Services;
 
 namespace Scope.Tests;
 

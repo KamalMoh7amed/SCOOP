@@ -1,6 +1,6 @@
-using Scope.Api.Domain;
+using Scope.Domain.Entities;
 
-namespace Scope.Api.Services;
+namespace Scope.Domain.Services;
 
 /// <summary>Server-authoritative quiz progression. Pure logic, easy to unit test.</summary>
 public static class QuizEngine

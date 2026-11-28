@@ -1,5 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Scope.Api.Domain;
+using Scope.Domain.Entities;
 
 namespace Scope.Api.Data;
 

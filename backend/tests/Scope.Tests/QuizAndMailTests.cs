@@ -4,7 +4,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
-using Scope.Api.Domain;
+using Scope.Domain.Entities;
+using Scope.Domain.Services;
 using Scope.Api.Services;
 
 namespace Scope.Tests;

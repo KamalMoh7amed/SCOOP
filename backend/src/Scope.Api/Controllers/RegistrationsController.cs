@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Scope.Api.Data;
-using Scope.Api.Domain;
+using Scope.Domain.Entities;
 using Scope.Api.Services;
 
 namespace Scope.Api.Controllers;
