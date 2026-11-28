@@ -4,3 +4,11 @@ node_modules/
 dist/
 *.db
 *.db-*
+uploads/
+*.log
+.vs/
+.idea/
+.env
+.env.*
+appsettings.Local.json
+backend/**/TestResults/
