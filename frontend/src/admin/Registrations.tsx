@@ -1,24 +1,25 @@
 import { useT } from '../i18n'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, download } from '../api'
+import { errorMessage, type FormField, type PublicEvent, type RegistrationRow } from '../types'
 
 export default function Registrations() {
   const t = useT()
   const { id } = useParams()
-  const [rows, setRows] = useState<any[]>([]); const [fields, setFields] = useState<any[]>([])
+  const [rows, setRows] = useState<RegistrationRow[]>([]); const [fields, setFields] = useState<FormField[]>([])
   const [mode, setMode] = useState('first_n'); const [n, setN] = useState(100); const [key, setKey] = useState(''); const [value, setValue] = useState('')
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
-  const load = () => api(`/events/${id}/registrations`).then(setRows)
-  useEffect(() => { load(); api(`/events/${id}`).then(e => setFields(e.fields)) }, [id])
-  const act = async (rid: number, what: 'accept' | 'reject' | 'resend') => { setErr(''); try { await api(`/registrations/${rid}/${what}`, { method: 'POST' }); load() } catch (e: any) { setErr(e.message) } }
+  const load = useCallback(() => api<RegistrationRow[]>(`/events/${id}/registrations`).then(setRows), [id])
+  useEffect(() => { load(); api<PublicEvent>(`/events/${id}`).then(e => setFields(e.fields)) }, [id, load])
+  const act = async (rid: number, what: 'accept' | 'reject' | 'resend') => { setErr(''); try { await api(`/registrations/${rid}/${what}`, { method: 'POST' }); load() } catch (e) { setErr(errorMessage(e)) } }
   const byRule = async () => {
     setErr(''); setMsg('')
-    try { const r = await api(`/events/${id}/accept-by-rule`, { body: { mode, n, key, value } }); setMsg(`${r.accepted} accepted`); load() } catch (e: any) { setErr(e.message) }
+    try { const r = await api<{ accepted: number }>(`/events/${id}/accept-by-rule`, { body: { mode, n, key, value } }); setMsg(`${r.accepted} accepted`); load() } catch (e) { setErr(errorMessage(e)) }
   }
   return (
     <>
-      <div className="row spread"><h1>{t('Registrations')}</h1><button className="btn ghost" onClick={() => download(`/events/${id}/registrations.csv`, `registrations-${id}.csv`).catch(e => setErr(e.message))}><span className="icon">download</span>{t('Export CSV')}</button></div>
+      <div className="row spread"><h1>{t('Registrations')}</h1><button className="btn ghost" onClick={() => download(`/events/${id}/registrations.csv`, `registrations-${id}.csv`).catch(e => setErr(errorMessage(e)))}><span className="icon">download</span>{t('Export CSV')}</button></div>
       <div className="card row">
         <strong>{t('Accept pending by rule:')}</strong>
         <select style={{ width: 'auto' }} value={mode} onChange={e => setMode(e.target.value)}>
@@ -44,7 +45,7 @@ export default function Registrations() {
                 <td className="muted">{Object.entries(r.data || {}).map(([k, v]) => {
                   const f = fields.find(x => x.key === k)
                   return f && (f.type === 'file' || f.type === 'image')
-                    ? <button key={k} className="btn ghost sm" onClick={() => download(`/registrations/${r.id}/files/${k}`, `${r.name}-${k}`).catch(e => setErr(e.message))}><span className="icon">attach_file</span>{f.label}</button>
+                    ? <button key={k} className="btn ghost sm" onClick={() => download(`/registrations/${r.id}/files/${k}`, `${r.name}-${k}`).catch(e => setErr(errorMessage(e)))}><span className="icon">attach_file</span>{f.label}</button>
                     : <span key={k}>{f?.label ?? k}: {String(v)} · </span>
                 })}</td>
                 <td className="actions">
@@ -52,7 +53,7 @@ export default function Registrations() {
                     <button className="btn ok sm" onClick={() => act(r.id, 'accept')}><span className="icon">check</span></button>
                     <button className="btn bad sm" onClick={() => act(r.id, 'reject')}><span className="icon">close</span></button>
                   </>}
-                  {r.status === 'Accepted' && <button className="btn ghost sm" title="Resend email" onClick={() => act(r.id, 'resend' as any)}><span className="icon">forward_to_inbox</span></button>}
+                  {r.status === 'Accepted' && <button className="btn ghost sm" title="Resend email" onClick={() => act(r.id, 'resend')}><span className="icon">forward_to_inbox</span></button>}
                 </td>
               </tr>
             ))}

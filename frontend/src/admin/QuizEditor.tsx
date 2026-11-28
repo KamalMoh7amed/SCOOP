@@ -2,16 +2,17 @@ import { useT } from '../i18n'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { errorMessage, type QuizDraft, type QuizQuestionDraft } from '../types'
 
-const blankQ = () => ({ text: '', options: ['', ''], correctIndex: 0, seconds: 30 })
+const blankQ = (): QuizQuestionDraft => ({ text: '', options: ['', ''], correctIndex: 0, seconds: 30 })
 
 export default function QuizEditor() {
   const t = useT()
   const { id } = useParams(); const nav = useNavigate()
-  const [title, setTitle] = useState('Quiz'); const [qs, setQs] = useState<any[]>([blankQ()]); const [err, setErr] = useState('')
-  useEffect(() => { api(`/events/${id}/quiz/admin`).then(q => { if (q) { setTitle(q.title); setQs(q.questions) } }) }, [id])
-  const upd = (i: number, patch: any) => setQs(qs.map((q, j) => j === i ? { ...q, ...patch } : q))
-  const save = async () => { setErr(''); try { await api(`/events/${id}/quiz`, { method: 'PUT', body: { title, questions: qs } }); nav('/admin') } catch (e: any) { setErr(e.message) } }
+  const [title, setTitle] = useState('Quiz'); const [qs, setQs] = useState<QuizQuestionDraft[]>([blankQ()]); const [err, setErr] = useState('')
+  useEffect(() => { api<QuizDraft | null>(`/events/${id}/quiz/admin`).then(q => { if (q) { setTitle(q.title); setQs(q.questions) } }) }, [id])
+  const upd = (i: number, patch: Partial<QuizQuestionDraft>) => setQs(qs.map((q, j) => j === i ? { ...q, ...patch } : q))
+  const save = async () => { setErr(''); try { await api(`/events/${id}/quiz`, { method: 'PUT', body: { title, questions: qs } }); nav('/admin') } catch (e) { setErr(errorMessage(e)) } }
   return (
     <>
       <h1>{t('Quiz')}</h1>
@@ -20,10 +21,10 @@ export default function QuizEditor() {
         <div className="card" key={i}>
           <div className="row spread"><h2>{t('Question')} {i + 1}</h2><button className="btn bad sm" onClick={() => setQs(qs.filter((_, j) => j !== i))}><span className="icon">delete</span></button></div>
           <input placeholder={t('Question text')} value={q.text} onChange={e => upd(i, { text: e.target.value })} />
-          {q.options.map((o: string, k: number) => (
+          {q.options.map((o, k) => (
             <div className="row" key={k} style={{ marginTop: 8 }}>
               <input type="radio" style={{ width: 'auto' }} checked={q.correctIndex === k} onChange={() => upd(i, { correctIndex: k })} title="Correct answer" />
-              <input style={{ flex: 1 }} placeholder={`${t('Option')} ${k + 1}`} value={o} onChange={e => upd(i, { options: q.options.map((x: string, m: number) => m === k ? e.target.value : x) })} />
+              <input style={{ flex: 1 }} placeholder={`${t('Option')} ${k + 1}`} value={o} onChange={e => upd(i, { options: q.options.map((x, m) => m === k ? e.target.value : x) })} />
             </div>
           ))}
           <div className="row" style={{ marginTop: 8 }}>

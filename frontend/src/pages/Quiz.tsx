@@ -2,26 +2,26 @@ import { useT } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
+import { errorMessage, type QuizState } from '../types'
 import QuizResult from './QuizResult'
-
-type State = any
 
 export default function Quiz() {
   const { id } = useParams()
   const t = useT()
-  const [st, setSt] = useState<State>(null)
+  const [st, setSt] = useState<QuizState | null>(null)
   const [sel, setSel] = useState<number | null>(null)
   const [left, setLeft] = useState(0)
   const [err, setErr] = useState('')
   const [fsOk, setFsOk] = useState(!!document.fullscreenElement)
   const started = useRef(false)
   const qid = st?.question?.id
+  const running = st !== null && !st.finished
 
-  const apply = useCallback((s: State) => { setSt(s); setSel(null); setLeft(s.secondsLeft ?? 0) }, [])
+  const apply = useCallback((s: QuizState) => { setSt(s); setSel(null); setLeft(s.secondsLeft ?? 0) }, [])
 
   const begin = async () => {
     try { await document.documentElement.requestFullscreen(); setFsOk(true) } catch { /* user denied */ }
-    try { apply(await api(`/events/${id}/quiz/start`, { method: 'POST' })); started.current = true } catch (e: any) { setErr(e.message) }
+    try { apply(await api<QuizState>(`/events/${id}/quiz/start`, { method: 'POST' })); started.current = true } catch (e) { setErr(errorMessage(e)) }
   }
 
   // anti-cheat: count every time the user leaves fullscreen / tab / window while quiz is running
@@ -40,16 +40,16 @@ export default function Quiz() {
   const submit = useCallback(async (choice: number | null) => {
     if (!qid) return
     try {
-      const s = choice === null ? await api(`/events/${id}/quiz/state`) : await api(`/events/${id}/quiz/answer`, { body: { questionId: qid, selectedIndex: choice } })
+      const s = choice === null ? await api<QuizState>(`/events/${id}/quiz/state`) : await api<QuizState>(`/events/${id}/quiz/answer`, { body: { questionId: qid, selectedIndex: choice } })
       apply(s)
-    } catch (e: any) { setErr(e.message) }
+    } catch (e) { setErr(errorMessage(e)) }
   }, [id, qid, apply])
 
   useEffect(() => {
-    if (!st || st.finished) return
+    if (!running) return
     const t = setInterval(() => setLeft(l => l - 1), 1000)
     return () => clearInterval(t)
-  }, [qid, st?.finished])
+  }, [qid, running])
 
   // time over: server marks unanswered as wrong and moves on
   useEffect(() => {
@@ -68,14 +68,14 @@ export default function Quiz() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
     return <QuizResult r={st} />
   }
-  const q = st.question
+  const q = st.question!
   return (
     <div className="quiz"><div className="box card">
       {!fsOk && <div className="error"><span className="icon">warning</span> {t('You left full screen. This was recorded.')} <button className="btn sm" onClick={() => document.documentElement.requestFullscreen()}>{t('Return')}</button></div>}
-      <div className="row spread"><span className="badge">{t('Question')} {st.index + 1} / {st.total}</span><span className="badge warn"><span className="icon">timer</span> {Math.max(left, 0)}s</span></div>
+      <div className="row spread"><span className="badge">{t('Question')} {(st.index ?? 0) + 1} / {st.total}</span><span className="badge warn"><span className="icon">timer</span> {Math.max(left, 0)}s</span></div>
       <div className={`timer ${left <= 5 ? 'low' : ''}`}><div style={{ width: `${Math.max(0, (left / q.seconds) * 100)}%` }} /></div>
       <h2>{q.text}</h2>
-      {q.options.map((o: string, i: number) => (
+      {q.options.map((o, i) => (
         <button key={i} className={`opt ${sel === i ? 'sel' : ''}`} disabled={left <= 0} onClick={() => setSel(i)}>{o}</button>
       ))}
       <button className="btn" disabled={sel === null || left <= 0} onClick={() => submit(sel)}>{t('Next')}<span className="icon flip">arrow_forward</span></button>

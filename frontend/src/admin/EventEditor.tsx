@@ -2,26 +2,27 @@ import { useT } from '../i18n'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { errorMessage, type EventDraft, type EventPackage, type FieldType, type FormField } from '../types'
 
-const TYPES = ['text', 'email', 'phone', 'number', 'select', 'file', 'image']
-const blank = { registrationDeadline: '' as string | null, capacity: '' as string | number | null, name: '', description: '', logoUrl: '', isOpen: true, acceptanceSubject: 'You are accepted', acceptanceBody: 'Congratulations, you were accepted.', fields: [] as any[], packages: [] as any[] }
+const TYPES: FieldType[] = ['text', 'email', 'phone', 'number', 'select', 'file', 'image']
+const blank: EventDraft = { registrationDeadline: null, capacity: null, name: '', description: '', logoUrl: '', isOpen: true, acceptanceSubject: 'You are accepted', acceptanceBody: 'Congratulations, you were accepted.', fields: [], packages: [] }
 
 export default function EventEditor() {
   const t = useT()
   const { id } = useParams(); const nav = useNavigate()
-  const [ev, setEv] = useState<any>(blank); const [err, setErr] = useState('')
-  useEffect(() => { if (id) api(`/events/${id}`).then(e => setEv({ ...blank, ...e, fields: e.fields.map((f: any, i: number) => ({ ...f, order: i })) })) }, [id])
-  const set = (k: string, v: any) => setEv((e: any) => ({ ...e, [k]: v }))
-  const setField = (i: number, k: string, v: any) => set('fields', ev.fields.map((f: any, j: number) => j === i ? { ...f, [k]: v } : f))
-  const setPkg = (i: number, k: string, v: any) => set('packages', ev.packages.map((p: any, j: number) => j === i ? { ...p, [k]: v } : p))
+  const [ev, setEv] = useState<EventDraft>(blank); const [err, setErr] = useState('')
+  useEffect(() => { if (id) api<EventDraft>(`/events/${id}/admin`).then(e => setEv({ ...blank, ...e, fields: e.fields.map((f, i) => ({ ...f, order: i })) })) }, [id])
+  const set = <K extends keyof EventDraft>(k: K, v: EventDraft[K]) => setEv(e => ({ ...e, [k]: v }))
+  const setField = <K extends keyof FormField>(i: number, k: K, v: FormField[K]) => set('fields', ev.fields.map((f, j) => j === i ? { ...f, [k]: v } : f))
+  const setPkg = <K extends keyof EventPackage>(i: number, k: K, v: EventPackage[K]) => set('packages', ev.packages.map((p, j) => j === i ? { ...p, [k]: v } : p))
 
   async function save() {
     setErr('')
-    const body = { ...ev, fields: ev.fields.map((f: any, i: number) => ({ ...f, order: i, key: f.key || f.label.toLowerCase().replace(/[^a-z0-9]+/g, '_') })), packages: ev.packages.map((p: any) => ({ ...p, price: Number(p.price) || 0 })) }
+    const body = { ...ev, fields: ev.fields.map((f, i) => ({ ...f, order: i, key: f.key || f.label.toLowerCase().replace(/[^a-z0-9]+/g, '_') })), packages: ev.packages.map(p => ({ ...p, price: Number(p.price) || 0 })) }
     try {
       if (id) await api(`/events/${id}`, { method: 'PUT', body }); else await api('/events', { body })
       nav('/admin')
-    } catch (e: any) { setErr(e.message) }
+    } catch (e) { setErr(errorMessage(e)) }
   }
 
   return (
@@ -40,24 +41,24 @@ export default function EventEditor() {
       <div className="card">
         <div className="row spread"><h2>{t('Registration fields')}</h2><button className="btn ghost sm" onClick={() => set('fields', [...ev.fields, { key: '', label: '', type: 'text', options: '', required: true }])}><span className="icon">add</span>{t('Field')}</button></div>
         <p className="muted">{t('Name and email are always collected.')}</p>
-        {ev.fields.map((f: any, i: number) => (
+        {ev.fields.map((f, i) => (
           <div className="row" key={i} style={{ marginBottom: 8 }}>
             <input style={{ flex: 2 }} placeholder={t('Label')} value={f.label} onChange={e => setField(i, 'label', e.target.value)} />
-            <select style={{ flex: 1 }} value={f.type} onChange={e => setField(i, 'type', e.target.value)}>{TYPES.map(t => <option key={t}>{t}</option>)}</select>
+            <select style={{ flex: 1 }} value={f.type} onChange={e => setField(i, 'type', e.target.value as FieldType)}>{TYPES.map(t => <option key={t}>{t}</option>)}</select>
             {f.type === 'select' && <input style={{ flex: 2 }} placeholder={t('Options, comma separated')} value={f.options || ''} onChange={e => setField(i, 'options', e.target.value)} />}
             <label style={{ margin: 0 }}><input type="checkbox" style={{ width: 'auto' }} checked={f.required} onChange={e => setField(i, 'required', e.target.checked)} /> {t('Required')}</label>
-            <button className="btn bad sm" onClick={() => set('fields', ev.fields.filter((_: any, j: number) => j !== i))}><span className="icon">close</span></button>
+            <button className="btn bad sm" onClick={() => set('fields', ev.fields.filter((_, j) => j !== i))}><span className="icon">close</span></button>
           </div>
         ))}
       </div>
       <div className="card">
         <div className="row spread"><h2>{t('Packages')}</h2><button className="btn ghost sm" onClick={() => set('packages', [...ev.packages, { name: '', description: '', price: 0 }])}><span className="icon">add</span>{t('Package')}</button></div>
-        {ev.packages.map((p: any, i: number) => (
+        {ev.packages.map((p, i) => (
           <div className="row" key={i} style={{ marginBottom: 8 }}>
             <input style={{ flex: 2 }} placeholder={t('Name')} value={p.name} onChange={e => setPkg(i, 'name', e.target.value)} />
             <input style={{ flex: 3 }} placeholder="Description" value={p.description || ''} onChange={e => setPkg(i, 'description', e.target.value)} />
             <input style={{ flex: 1 }} type="number" placeholder={t('Price')} value={p.price} onChange={e => setPkg(i, 'price', e.target.value)} />
-            <button className="btn bad sm" onClick={() => set('packages', ev.packages.filter((_: any, j: number) => j !== i))}><span className="icon">close</span></button>
+            <button className="btn bad sm" onClick={() => set('packages', ev.packages.filter((_, j) => j !== i))}><span className="icon">close</span></button>
           </div>
         ))}
       </div>

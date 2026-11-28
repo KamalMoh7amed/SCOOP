@@ -2,11 +2,12 @@ import { useT } from '../i18n'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import type { AdminEventRow } from '../types'
 
 export default function AdminEvents() {
   const t = useT()
-  const [events, setEvents] = useState<any[]>([])
-  const load = () => api('/events/admin').then(setEvents)
+  const [events, setEvents] = useState<AdminEventRow[]>([])
+  const load = () => api<AdminEventRow[]>('/events/admin').then(setEvents)
   useEffect(() => { load() }, [])
   const del = async (id: number) => { if (confirm('Delete this event and all its data?')) { await api(`/events/${id}`, { method: 'DELETE' }); load() } }
   return (

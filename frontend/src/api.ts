@@ -8,7 +8,7 @@ export const setAuth = (a: Auth | null) => {
   if (a) localStorage.setItem(KEY, JSON.stringify(a)); else localStorage.removeItem(KEY)
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const headers: Record<string, string> = {}
   const auth = getAuth()
   if (auth) headers.Authorization = `Bearer ${auth.token}`

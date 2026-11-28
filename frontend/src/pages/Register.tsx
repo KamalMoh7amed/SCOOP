@@ -2,22 +2,23 @@ import { useT } from '../i18n'
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api } from '../api'
+import { errorMessage, type MessageResponse, type PublicEvent } from '../types'
 
 export default function Register() {
   const t = useT()
   const { id } = useParams()
-  const [ev, setEv] = useState<any>(null)
+  const [ev, setEv] = useState<PublicEvent | null>(null)
   const [err, setErr] = useState('')
   const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { api(`/events/${id}`).then(setEv).catch(e => setErr(e.message)) }, [id])
+  useEffect(() => { api<PublicEvent>(`/events/${id}`).then(setEv).catch(e => setErr(errorMessage(e))) }, [id])
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault(); setErr(''); setBusy(true)
     try {
-      const r = await api(`/events/${id}/register`, { form: new FormData(e.currentTarget) })
+      const r = await api<MessageResponse>(`/events/${id}/register`, { form: new FormData(e.currentTarget) })
       setDone(r.message)
-    } catch (x: any) { setErr(x.message) } finally { setBusy(false) }
+    } catch (x) { setErr(errorMessage(x)) } finally { setBusy(false) }
   }
 
   if (ev && !ev.isOpen) return <div className="card"><div className="error">{t('Registration is closed')}</div></div>
@@ -28,7 +29,7 @@ export default function Register() {
       <div className="row">{ev.logoUrl && <img className="logo" src={ev.logoUrl} alt="" />}<h1>{ev.name}</h1></div>
       <label htmlFor="name">{t('Name')} *</label><input id="name" name="name" required maxLength={120} dir="auto" />
       <label htmlFor="email">{t('Email')} *</label><input id="email" name="email" type="email" required maxLength={200} />
-      {ev.fields.map((f: any) => (
+      {ev.fields.map(f => (
         <div key={f.key}>
           <label htmlFor={f.key}>{f.label}{f.required && ' *'}</label>
           {f.type === 'select'
@@ -45,7 +46,7 @@ export default function Register() {
         <label htmlFor="packageId">{t('Package')} *</label>
         <select id="packageId" name="packageId" required defaultValue="">
           <option value="" disabled>{t('Choose…')}</option>
-          {ev.packages.map((p: any) => <option key={p.id} value={p.id}>{p.name} — {p.price}</option>)}
+          {ev.packages.map(p => <option key={p.id} value={p.id}>{p.name} — {p.price}</option>)}
         </select>
         <label htmlFor="paymentMethod">{t('Payment method')}</label>
         <input id="paymentMethod" name="paymentMethod" />

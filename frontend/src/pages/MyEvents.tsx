@@ -2,11 +2,12 @@ import { useT } from '../i18n'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import type { MyEventRow } from '../types'
 
 export default function MyEvents() {
   const t = useT()
-  const [events, setEvents] = useState<any[] | null>(null)
-  useEffect(() => { api('/me/events').then(setEvents) }, [])
+  const [events, setEvents] = useState<MyEventRow[] | null>(null)
+  useEffect(() => { api<MyEventRow[]>('/me/events').then(setEvents) }, [])
   return (
     <>
       <h1>{t('My events')}</h1>

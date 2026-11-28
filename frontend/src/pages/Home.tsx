@@ -2,12 +2,13 @@ import { useT } from '../i18n'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { errorMessage, type PublicEvent } from '../types'
 
 export default function Home() {
   const t = useT()
-  const [events, setEvents] = useState<any[] | null>(null)
+  const [events, setEvents] = useState<PublicEvent[] | null>(null)
   const [err, setErr] = useState('')
-  useEffect(() => { api('/events').then(setEvents).catch(e => setErr(e.message)) }, [])
+  useEffect(() => { api<PublicEvent[]>('/events').then(setEvents).catch(e => setErr(errorMessage(e))) }, [])
   return (
     <>
       <h1>{t('Open events')}</h1>
