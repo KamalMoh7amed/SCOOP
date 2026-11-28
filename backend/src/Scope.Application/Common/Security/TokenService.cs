@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
@@ -17,7 +18,7 @@ public class TokenService(IOptions<JwtOptions> opt)
         var token = new JwtSecurityToken(o.Issuer, o.Issuer,
             new[]
             {
-                new Claim(ClaimTypes.NameIdentifier, u.Id.ToString()),
+                new Claim(ClaimTypes.NameIdentifier, u.Id.ToString(CultureInfo.InvariantCulture)),
                 new Claim(ClaimTypes.Email, u.Email),
                 new Claim(ClaimTypes.Role, u.Role.ToString()),
             },

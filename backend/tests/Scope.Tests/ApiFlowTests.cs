@@ -15,6 +15,7 @@ public class Factory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder b)
     {
         b.UseSetting("ConnectionStrings:Default", $"Data Source={_db}");
+        b.UseSetting("Jwt:Key", "integration-tests-signing-key-0123456789abcdef");
         b.UseEnvironment("Testing"); b.UseSetting("Admin:Email", "admin@test.com");
         b.UseSetting("Admin:Password", "AdminPass123");
     }

@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Scope.Application.Common;
 using Scope.Application.Common.Security;
 using Scope.Application.DTOs;
@@ -18,9 +18,10 @@ public class RegistrationService(
     IUserRepository users,
     IEmailSender email,
     IFileStorage files,
-    IConfiguration cfg)
+    IOptions<AppOptions> app)
 {
     static readonly string[] AllowedExt = [".pdf", ".png", ".jpg", ".jpeg", ".webp"];
+    static readonly string[] CsvFixedHeaders = ["Name", "Email", "Status", "Created", "Quiz score", "Quiz exits"];
     const long MaxFile = 5 * 1024 * 1024;
 
     static bool LooksLike(string ext, byte[] h) => ext switch
@@ -180,11 +181,12 @@ public class RegistrationService(
             return "\"" + v.Replace("\"", "\"\"") + "\"";
         }
         var sb = new StringBuilder("\uFEFF");
-        sb.AppendLine(string.Join(",", new[] { "Name", "Email", "Status", "Created", "Quiz score", "Quiz exits" }.Concat(keys.Select(k => k.Label)).Select(Q)));
+        sb.AppendLine(string.Join(",", CsvFixedHeaders.Concat(keys.Select(k => k.Label)).Select(Q)));
         foreach (var r in rows)
         {
             var d = JsonSerializer.Deserialize<Dictionary<string, string>>(r.DataJson) ?? new();
-            sb.AppendLine(string.Join(",", new[] { r.Name, r.Email, r.Status.ToString(), r.CreatedAt.ToString("u"), atts.FirstOrDefault(a => a.RegistrationId == r.Id)?.Score.ToString(), atts.FirstOrDefault(a => a.RegistrationId == r.Id)?.ExitCount.ToString() }.Concat(keys.Select(k => d.GetValueOrDefault(k.Key))).Select(Q)));
+            var attempt = atts.FirstOrDefault(a => a.RegistrationId == r.Id);
+            sb.AppendLine(string.Join(",", new[] { r.Name, r.Email, r.Status.ToString(), r.CreatedAt.ToString("u", CultureInfo.InvariantCulture), attempt?.Score.ToString(CultureInfo.InvariantCulture), attempt?.ExitCount.ToString(CultureInfo.InvariantCulture) }.Concat(keys.Select(k => d.GetValueOrDefault(k.Key))).Select(Q)));
         }
         return ServiceResult<FileContentDto>.Ok(new FileContentDto(Encoding.UTF8.GetBytes(sb.ToString()), $"registrations-{eventId}.csv"));
     }
@@ -219,7 +221,7 @@ public class RegistrationService(
         r.UserId = user.Id; r.Status = RegistrationStatus.Accepted; r.DecidedAt = DateTime.UtcNow;
         await registrations.SaveChangesAsync();
 
-        var baseUrl = cfg["App:FrontendUrl"] ?? "http://localhost:5173";
+        var baseUrl = app.Value.FrontendUrl;
         var link = rawToken is null ? $"{baseUrl}/login" : $"{baseUrl}/set-password?token={rawToken}";
         Func<string, string> enc = System.Net.WebUtility.HtmlEncode!;
         var logo = string.IsNullOrEmpty(r.Event?.LogoUrl) ? "" : $"<img src=\"{enc(r.Event.LogoUrl)}\" height=\"60\" alt=\"\" /><br/>";

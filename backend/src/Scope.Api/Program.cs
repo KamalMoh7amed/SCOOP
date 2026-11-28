@@ -10,14 +10,10 @@ using Scope.Infrastructure.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
-var jwt = cfg.GetSection("Jwt").Get<JwtOptions>() ?? new JwtOptions();
-
-// Fail fast on unsafe production config: no default secrets in a real deployment.
-if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("Testing"))
-{
-    if (jwt.Key == new JwtOptions().Key || jwt.Key.Length < 32)
-        throw new InvalidOperationException("Set Jwt:Key to a random secret of at least 32 characters.");
-}
+var jwt = cfg.GetSection(JwtOptions.Section).Get<JwtOptions>() ?? new JwtOptions();
+// Fail fast: there is no default signing secret, in any environment.
+if (jwt.Key.Length < JwtOptions.MinKeyLength)
+    throw new InvalidOperationException($"Set Jwt:Key to a random secret of at least {JwtOptions.MinKeyLength} characters.");
 
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 30_000_000);
 builder.Services.AddApplication(cfg);

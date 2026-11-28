@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
 using Scope.Application.Common;
 using Scope.Application.Common.Security;
 using Scope.Application.DTOs;
@@ -7,7 +7,7 @@ using Scope.Domain.Entities;
 
 namespace Scope.Application.Services;
 
-public class AuthService(IUserRepository users, TokenService tokens, IEmailSender email, IConfiguration cfg)
+public class AuthService(IUserRepository users, TokenService tokens, IEmailSender email, IOptions<AppOptions> app)
 {
     static readonly string DummyHash = PasswordHasher.Hash("dummy-password-1");
     const int MaxFailures = 8;
@@ -60,7 +60,7 @@ public class AuthService(IUserRepository users, TokenService tokens, IEmailSende
             user.SetupToken = TokenService.HashToken(raw);
             user.SetupTokenExpiresAt = DateTime.UtcNow.AddHours(2);
             await users.SaveChangesAsync();
-            var link = $"{cfg["App:FrontendUrl"] ?? "http://localhost:5173"}/set-password?token={raw}";
+            var link = $"{app.Value.FrontendUrl}/set-password?token={raw}";
             await email.SendAsync(user.Email, "Reset your password", $"<p><a href=\"{link}\">Choose a new password</a>. The link works for 2 hours.</p>");
         }
         return ServiceResult<MessageDto>.Ok(new MessageDto("If this email has an account, a reset link was sent."));

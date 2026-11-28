@@ -15,14 +15,14 @@ public class ScopeDb(DbContextOptions<ScopeDb> options) : DbContext(options)
     public DbSet<QuizAttempt> Attempts => Set<QuizAttempt>();
     public DbSet<AttemptAnswer> AttemptAnswers => Set<AttemptAnswer>();
 
-    protected override void OnModelCreating(ModelBuilder b)
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        b.Entity<AppUser>().HasIndex(u => u.Email).IsUnique();
-        b.Entity<AppUser>().HasIndex(u => u.SetupToken);
-        b.Entity<Registration>().HasIndex(r => new { r.EventId, r.Email }).IsUnique();
-        b.Entity<Registration>().HasIndex(r => new { r.EventId, r.Status });
-        b.Entity<QuizAttempt>().HasIndex(a => new { a.QuizId, a.UserId }).IsUnique();
-        b.Entity<Quiz>().HasIndex(q => q.EventId).IsUnique();
-        b.Entity<Event>().HasOne(e => e.Quiz).WithOne().HasForeignKey<Quiz>(q => q.EventId);
+        modelBuilder.Entity<AppUser>().HasIndex(u => u.Email).IsUnique();
+        modelBuilder.Entity<AppUser>().HasIndex(u => u.SetupToken);
+        modelBuilder.Entity<Registration>().HasIndex(r => new { r.EventId, r.Email }).IsUnique();
+        modelBuilder.Entity<Registration>().HasIndex(r => new { r.EventId, r.Status });
+        modelBuilder.Entity<QuizAttempt>().HasIndex(a => new { a.QuizId, a.UserId }).IsUnique();
+        modelBuilder.Entity<Quiz>().HasIndex(q => q.EventId).IsUnique();
+        modelBuilder.Entity<Event>().HasOne(e => e.Quiz).WithOne().HasForeignKey<Quiz>(q => q.EventId);
     }
 }

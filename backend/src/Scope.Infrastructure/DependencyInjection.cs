@@ -15,7 +15,8 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration cfg, IHostEnvironment env)
     {
         services.AddDbContext<ScopeDb>(o => o.UseSqlite(cfg.GetConnectionString("Default") ?? "Data Source=scope.db"));
-        if (!string.IsNullOrWhiteSpace(cfg["Smtp:Host"]))
+        services.Configure<SmtpOptions>(cfg.GetSection(SmtpOptions.Section));
+        if (!string.IsNullOrWhiteSpace(cfg[$"{SmtpOptions.Section}:Host"]))
             services.AddSingleton<IEmailSender, SmtpEmailSender>();
         else
             services.AddSingleton<IEmailSender, LogEmailSender>();
