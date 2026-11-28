@@ -13,6 +13,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Scope.Domain\Scope.Domain.csproj" />
+    <ProjectReference Include="..\Scope.Application\Scope.Application.csproj" />
   </ItemGroup>
 
 </Project>

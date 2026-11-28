@@ -5,13 +5,13 @@ using Microsoft.EntityFrameworkCore;
 using Scope.Api.Data;
 using Scope.Domain.Entities;
 using Scope.Api.Services;
+using Scope.Application.Common.Security;
+using Scope.Application.DTOs;
+using Scope.Application.Interfaces;
 using Scope.Domain.Services;
 
 namespace Scope.Api.Controllers;
 
-public record QuestionDto(string Text, List<string> Options, int CorrectIndex, int Seconds);
-public record QuizDto(string Title, List<QuestionDto> Questions);
-public record AnswerDto(int QuestionId, int SelectedIndex);
 
 [ApiController, Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("quiz")]
 public class QuizController(ScopeDb db) : ControllerBase

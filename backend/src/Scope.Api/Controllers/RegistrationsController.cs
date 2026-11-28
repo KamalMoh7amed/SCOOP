@@ -5,11 +5,12 @@ using Microsoft.EntityFrameworkCore;
 using Scope.Api.Data;
 using Scope.Domain.Entities;
 using Scope.Api.Services;
+using Scope.Application.Common.Security;
+using Scope.Application.DTOs;
+using Scope.Application.Interfaces;
 
 namespace Scope.Api.Controllers;
 
-// mode: "first_n" (N = first N pending by time) | "field_equals" (Key, Value) | "all"
-public record AcceptRule(string Mode, int? N, string? Key, string? Value);
 
 [ApiController]
 public class RegistrationsController(ScopeDb db, IEmailSender email, IConfiguration cfg, IWebHostEnvironment env) : ControllerBase

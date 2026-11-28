@@ -1,9 +1,8 @@
 using System.Net;
 using System.Net.Mail;
+using Scope.Application.Interfaces;
 
 namespace Scope.Api.Services;
-
-public interface IEmailSender { Task SendAsync(string to, string subject, string htmlBody); }
 
 public class LogEmailSender(ILogger<LogEmailSender> log) : IEmailSender
 {

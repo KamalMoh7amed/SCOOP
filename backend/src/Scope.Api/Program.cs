@@ -6,6 +6,9 @@ using Microsoft.IdentityModel.Tokens;
 using Scope.Api.Data;
 using Scope.Domain.Entities;
 using Scope.Api.Services;
+using Scope.Application.Common.Security;
+using Scope.Application.DTOs;
+using Scope.Application.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;

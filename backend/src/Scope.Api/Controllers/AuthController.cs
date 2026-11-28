@@ -4,12 +4,12 @@ using Microsoft.EntityFrameworkCore;
 using Scope.Api.Data;
 using Scope.Domain.Entities;
 using Scope.Api.Services;
+using Scope.Application.Common.Security;
+using Scope.Application.DTOs;
+using Scope.Application.Interfaces;
 
 namespace Scope.Api.Controllers;
 
-public record LoginDto(string Email, string Password);
-public record SetPasswordDto(string Token, string Password);
-public record ForgotDto(string Email);
 
 [ApiController, Route("api/auth"), EnableRateLimiting("auth")]
 public class AuthController(ScopeDb db, TokenService tokens, IEmailSender email, IConfiguration cfg) : ControllerBase
