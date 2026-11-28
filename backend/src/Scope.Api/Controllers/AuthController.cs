@@ -8,7 +8,7 @@ namespace Scope.Api.Controllers;
 public record LoginDto(string Email, string Password);
 public record SetPasswordDto(string Token, string Password);
 
-[ApiController, Route("api/auth")]
+[ApiController, Route("api/auth"), Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("auth")]
 public class AuthController(ScopeDb db, TokenService tokens) : ControllerBase
 {
     [HttpPost("login")]
