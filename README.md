@@ -23,9 +23,17 @@ Backend: `cd backend/src/Scope.Api && Admin__Email=you@x.com Admin__Password=Str
 Frontend: `cd frontend && npm i && npm run dev` (proxies /api to :5000)
 
 ## Config (env or appsettings)
-- `Jwt:Key` (set a long random secret in production), `Admin:Email`/`Admin:Password` (first admin seed)
+- `Jwt:Key` (required, 32+ random characters; the app refuses to start without it. Development uses a dev-only key from appsettings.Development.json), `Admin:Email`/`Admin:Password` (first admin seed)
 - `Smtp:Host/Port/User/Password/From` for acceptance emails (without it, emails are only logged)
 - `App:FrontendUrl`, `Cors:Origins`, `ConnectionStrings:Default`
+
+## Engineering practices
+- Analyzers on and warnings treated as errors (`backend/Directory.Build.props`, `.editorconfig`).
+- Typed, validated options (`JwtOptions`, `AppOptions`, `SmtpOptions`); no secrets in code.
+- Passwords: PBKDF2-SHA256, 600k iterations, versioned format, old hashes upgraded on login; login lockout and rate limiting.
+- Global exception handler (RFC 7807, no internals leaked), `/health` endpoint, security headers.
+- Frontend is strictly typed (no `any`); models live in `frontend/src/types.ts`.
+- CI: `docs/ci.workflow.yml` builds, lints and tests backend and frontend. Copy it to `.github/workflows/ci.yml` to enable it (a token needs the `workflow` scope to push that path).
 
 ## Tests
 `cd backend && dotnet test` and `cd frontend && npm test`. Load test: `node loadtest/load.mjs http://localhost:5000 500`.
