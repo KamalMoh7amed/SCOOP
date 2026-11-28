@@ -11,6 +11,8 @@ public class AppUser
     public Role Role { get; set; } = Role.User;
     public string? SetupToken { get; set; }
     public DateTime? SetupTokenExpiresAt { get; set; }
+    public int FailedLogins { get; set; }
+    public DateTime? LockedUntil { get; set; }
 }
 
 public class Event
@@ -20,6 +22,8 @@ public class Event
     public string? Description { get; set; }
     public string? LogoUrl { get; set; }
     public bool IsOpen { get; set; } = true;
+    public DateTime? RegistrationDeadline { get; set; }
+    public int? Capacity { get; set; }
     public string AcceptanceSubject { get; set; } = "You are accepted";
     public string AcceptanceBody { get; set; } = "Congratulations, you were accepted.";
     public List<FormField> Fields { get; set; } = new();

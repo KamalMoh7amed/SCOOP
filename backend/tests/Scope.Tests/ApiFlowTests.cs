@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Hosting;
 using Scope.Api.Services;
 
 namespace Scope.Tests;
@@ -14,7 +15,7 @@ public class Factory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder b)
     {
         b.UseSetting("ConnectionStrings:Default", $"Data Source={_db}");
-        b.UseSetting("Admin:Email", "admin@test.com");
+        b.UseEnvironment("Testing"); b.UseSetting("Admin:Email", "admin@test.com");
         b.UseSetting("Admin:Password", "AdminPass123");
     }
 }

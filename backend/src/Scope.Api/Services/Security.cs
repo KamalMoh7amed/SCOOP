@@ -28,6 +28,18 @@ public static class PasswordHasher
     }
 }
 
+public static class PasswordPolicy
+{
+    public static bool IsValid(string? p, out string reason)
+    {
+        reason = "";
+        if (p is null || p.Length < 8) reason = "must be at least 8 characters";
+        else if (p.Length > 128) reason = "is too long";
+        else if (!p.Any(char.IsLetter) || !p.Any(char.IsDigit)) reason = "must contain a letter and a digit";
+        return reason == "";
+    }
+}
+
 public class JwtOptions
 {
     public string Key { get; set; } = "dev-only-change-me-dev-only-change-me-123456";
@@ -53,6 +65,8 @@ public class TokenService(Microsoft.Extensions.Options.IOptions<JwtOptions> opt)
     }
 
     public static string NewSetupToken() => Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+    /// Only the SHA-256 of a setup/reset token is stored in the database.
+    public static string HashToken(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }
 
 public static class UserExtensions

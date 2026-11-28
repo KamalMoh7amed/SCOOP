@@ -147,9 +147,11 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
             user = new AppUser { Email = r.Email, Role = Role.User };
             db.Users.Add(user);
         }
+        string? rawToken = null;
         if (user.PasswordHash is null)
         {
-            user.SetupToken = TokenService.NewSetupToken();
+            rawToken = TokenService.NewSetupToken();
+            user.SetupToken = TokenService.HashToken(rawToken);
             user.SetupTokenExpiresAt = DateTime.UtcNow.AddDays(7);
         }
         await db.SaveChangesAsync();
@@ -157,9 +159,9 @@ public class RegistrationsController(ScopeDb db, IEmailSender email, IConfigurat
         await db.SaveChangesAsync();
 
         var baseUrl = cfg["App:FrontendUrl"] ?? "http://localhost:5173";
-        var link = user.SetupToken is null ? $"{baseUrl}/login" : $"{baseUrl}/set-password?token={user.SetupToken}";
+        var link = rawToken is null ? $"{baseUrl}/login" : $"{baseUrl}/set-password?token={rawToken}";
         var logo = string.IsNullOrEmpty(r.Event?.LogoUrl) ? "" : $"<img src=\"{System.Net.WebUtility.HtmlEncode(r.Event.LogoUrl)}\" height=\"60\" /><br/>";
-        var body = $"{logo}<p>{System.Net.WebUtility.HtmlEncode(r.Event?.AcceptanceBody ?? "")}</p><p><a href=\"{link}\">{(user.SetupToken is null ? "Log in" : "Create your password")}</a></p>";
+        var body = $"{logo}<p>{System.Net.WebUtility.HtmlEncode(r.Event?.AcceptanceBody ?? "")}</p><p><a href=\"{link}\">{(rawToken is null ? "Log in" : "Create your password")}</a></p>";
         await email.SendAsync(r.Email, r.Event?.AcceptanceSubject ?? "Accepted", body);
     }
 }
