@@ -5,7 +5,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Hosting;
-using Scope.Api.Services;
+using Scope.Infrastructure.Email;
 
 namespace Scope.Tests;
 

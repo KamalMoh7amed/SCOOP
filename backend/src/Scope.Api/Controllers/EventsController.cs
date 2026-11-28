@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Scope.Api.Data;
+using Scope.Infrastructure.Data;
 using Scope.Domain.Entities;
 using Scope.Application.DTOs;
 

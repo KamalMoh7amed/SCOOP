@@ -3,9 +3,9 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Scope.Api.Data;
+using Scope.Infrastructure;
+using Scope.Infrastructure.Data;
 using Scope.Domain.Entities;
-using Scope.Api.Services;
 using Scope.Application.Common.Security;
 using Scope.Application.DTOs;
 using Scope.Application.Interfaces;
@@ -22,7 +22,7 @@ if (!builder.Environment.IsDevelopment() && !builder.Environment.IsEnvironment("
 }
 
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 30_000_000);
-builder.Services.AddDbContext<ScopeDb>(o => o.UseSqlite(cfg.GetConnectionString("Default") ?? "Data Source=scope.db"));
+builder.Services.AddInfrastructure(cfg, builder.Environment);
 builder.Services.Configure<JwtOptions>(cfg.GetSection("Jwt"));
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
@@ -35,10 +35,6 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 });
 builder.Services.AddAuthorization();
-if (!string.IsNullOrWhiteSpace(cfg["Smtp:Host"]))
-    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
-else
-    builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
 
 static RateLimitPartition<string> PerIp(HttpContext c, int limit, TimeSpan window) =>
     RateLimitPartition.GetFixedWindowLimiter(c.Connection.RemoteIpAddress?.ToString() ?? "x",
@@ -59,16 +55,7 @@ builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
 var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<ScopeDb>();
-    db.Database.EnsureCreated();
-    db.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
-    var adminEmail = cfg["Admin:Email"]; var adminPassword = cfg["Admin:Password"];
-    if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword) && !db.Users.Any(u => u.Role == Role.Admin))
-    {
-        if (!PasswordPolicy.IsValid(adminPassword, out var why)) throw new InvalidOperationException("Admin:Password " + why);
-        db.Users.Add(new AppUser { Email = adminEmail.ToLowerInvariant(), Role = Role.Admin, PasswordHash = PasswordHasher.Hash(adminPassword) });
-        db.SaveChanges();
-    }
+    DbSeeder.Seed(scope.ServiceProvider, cfg);
 }
 
 app.Use(async (ctx, next) =>

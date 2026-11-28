@@ -1,9 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
-using Scope.Api.Data;
+using Scope.Infrastructure.Data;
 using Scope.Domain.Entities;
-using Scope.Api.Services;
 using Scope.Application.Common.Security;
 using Scope.Application.DTOs;
 using Scope.Application.Interfaces;

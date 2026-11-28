@@ -1,7 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Scope.Domain.Entities;
 
-namespace Scope.Api.Data;
+namespace Scope.Infrastructure.Data;
 
 public class ScopeDb(DbContextOptions<ScopeDb> options) : DbContext(options)
 {

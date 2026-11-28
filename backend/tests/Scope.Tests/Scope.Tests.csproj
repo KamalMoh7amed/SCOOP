@@ -23,6 +23,9 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Scope.Api\Scope.Api.csproj" />
+    <ProjectReference Include="..\..\src\Scope.Application\Scope.Application.csproj" />
+    <ProjectReference Include="..\..\src\Scope.Domain\Scope.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Scope.Infrastructure\Scope.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

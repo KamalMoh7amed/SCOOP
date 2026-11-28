@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Scope.Domain.Entities;
 using Scope.Domain.Services;
-using Scope.Api.Services;
+using Scope.Infrastructure.Email;
 using Scope.Application.Interfaces;
 
 namespace Scope.Tests;
