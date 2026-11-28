@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Scope.Application.Common;
 using Scope.Application.Common.Security;
@@ -18,7 +19,8 @@ public class RegistrationService(
     IUserRepository users,
     IEmailSender email,
     IFileStorage files,
-    IOptions<AppOptions> app)
+    IOptions<AppOptions> app,
+    ILogger<RegistrationService> log)
 {
     static readonly string[] AllowedExt = [".pdf", ".png", ".jpg", ".jpeg", ".webp"];
     static readonly string[] CsvFixedHeaders = ["Name", "Email", "Status", "Created", "Quiz score", "Quiz exits"];
@@ -234,6 +236,7 @@ public class RegistrationService(
         }
         catch (Exception ex)
         {
+            log.LogWarning(ex, "Acceptance email to registration {RegistrationId} failed", r.Id);
             r.EmailError = ex.Message.Length > 300 ? ex.Message[..300] : ex.Message;
         }
         await registrations.SaveChangesAsync();

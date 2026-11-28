@@ -51,6 +51,7 @@ using (var scope = app.Services.CreateScope())
     DbSeeder.Seed(scope.ServiceProvider, cfg);
 }
 
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 if (!app.Environment.IsDevelopment()) app.UseHsts();
 app.UseCors();
@@ -58,6 +59,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).DisableRateLimiting();
 app.Run();
 
 public partial class Program { }

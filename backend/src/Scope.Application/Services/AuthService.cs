@@ -20,7 +20,8 @@ public class AuthService(IUserRepository users, TokenService tokens, IEmailSende
         if (user?.LockedUntil > DateTime.UtcNow)
             return ServiceResult<AuthTokenDto>.TooManyRequests("Too many failed attempts. Try again in a few minutes.");
         // always run one hash so response time does not reveal whether the email exists
-        var ok = PasswordHasher.Verify(dto.Password ?? "", user?.PasswordHash ?? DummyHash) && user?.PasswordHash is not null;
+        var needsRehash = false;
+        var ok = PasswordHasher.Verify(dto.Password ?? "", user?.PasswordHash ?? DummyHash, out needsRehash) && user?.PasswordHash is not null;
         if (!ok)
         {
             if (user is not null)
@@ -32,6 +33,7 @@ public class AuthService(IUserRepository users, TokenService tokens, IEmailSende
             return ServiceResult<AuthTokenDto>.Unauthorized("Invalid email or password");
         }
         user!.FailedLogins = 0; user.LockedUntil = null;
+        if (needsRehash) user.PasswordHash = PasswordHasher.Hash(dto.Password!); // transparently upgrade old hashes
         await users.SaveChangesAsync();
         return ServiceResult<AuthTokenDto>.Ok(new AuthTokenDto(tokens.Create(user), user.Role.ToString(), user.Email));
     }
