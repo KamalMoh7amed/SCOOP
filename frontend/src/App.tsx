@@ -4,6 +4,7 @@ import { getAuth, setAuth, type Auth } from './api'
 import Home from './pages/Home'
 import Register from './pages/Register'
 import Login from './pages/Login'
+import Forgot from './pages/Forgot'
 import SetPassword from './pages/SetPassword'
 import MyEvents from './pages/MyEvents'
 import Quiz from './pages/Quiz'
@@ -35,6 +36,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/events/:id/register" element={<Register />} />
           <Route path="/login" element={<Login onLogin={login} />} />
+          <Route path="/forgot" element={<Forgot />} />
           <Route path="/set-password" element={<SetPassword onLogin={login} />} />
           <Route path="/me" element={user(<MyEvents />)} />
           <Route path="/events/:id/quiz" element={user(<Quiz />)} />

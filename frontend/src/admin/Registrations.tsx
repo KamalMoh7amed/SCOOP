@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { api } from '../api'
+import { api, download } from '../api'
 
 export default function Registrations() {
   const { id } = useParams()
@@ -9,14 +9,14 @@ export default function Registrations() {
   const [msg, setMsg] = useState(''); const [err, setErr] = useState('')
   const load = () => api(`/events/${id}/registrations`).then(setRows)
   useEffect(() => { load(); api(`/events/${id}`).then(e => setFields(e.fields)) }, [id])
-  const act = async (rid: number, what: 'accept' | 'reject') => { setErr(''); try { await api(`/registrations/${rid}/${what}`, { method: 'POST' }); load() } catch (e: any) { setErr(e.message) } }
+  const act = async (rid: number, what: 'accept' | 'reject' | 'resend') => { setErr(''); try { await api(`/registrations/${rid}/${what}`, { method: 'POST' }); load() } catch (e: any) { setErr(e.message) } }
   const byRule = async () => {
     setErr(''); setMsg('')
     try { const r = await api(`/events/${id}/accept-by-rule`, { body: { mode, n, key, value } }); setMsg(`${r.accepted} accepted`); load() } catch (e: any) { setErr(e.message) }
   }
   return (
     <>
-      <h1>Registrations</h1>
+      <div className="row spread"><h1>Registrations</h1><button className="btn ghost" onClick={() => download(`/events/${id}/registrations.csv`, `registrations-${id}.csv`).catch(e => setErr(e.message))}><span className="icon">download</span>Export CSV</button></div>
       <div className="card row">
         <strong>Accept pending by rule:</strong>
         <select style={{ width: 'auto' }} value={mode} onChange={e => setMode(e.target.value)}>
@@ -39,12 +39,18 @@ export default function Registrations() {
                 <td>{r.name}</td><td>{r.email}</td>
                 <td><span className={`badge ${r.status}`}>{r.status}</span></td>
                 <td>{r.quiz ? <span className={`badge ${r.quiz.exitCount > 0 ? 'warn' : ''}`}>{r.quiz.exitCount} exits · {r.quiz.finished ? `score ${r.quiz.score}` : 'in progress'}</span> : '—'}</td>
-                <td className="muted">{Object.entries(r.data || {}).map(([k, v]) => `${k}: ${v}`).join(' · ')}</td>
-                <td className="row">
+                <td className="muted">{Object.entries(r.data || {}).map(([k, v]) => {
+                  const f = fields.find(x => x.key === k)
+                  return f && (f.type === 'file' || f.type === 'image')
+                    ? <button key={k} className="btn ghost sm" onClick={() => download(`/registrations/${r.id}/files/${k}`, `${r.name}-${k}`).catch(e => setErr(e.message))}><span className="icon">attach_file</span>{f.label}</button>
+                    : <span key={k}>{f?.label ?? k}: {String(v)} · </span>
+                })}</td>
+                <td className="actions">
                   {r.status === 'Pending' && <>
                     <button className="btn ok sm" onClick={() => act(r.id, 'accept')}><span className="icon">check</span></button>
                     <button className="btn bad sm" onClick={() => act(r.id, 'reject')}><span className="icon">close</span></button>
                   </>}
+                  {r.status === 'Accepted' && <button className="btn ghost sm" title="Resend email" onClick={() => act(r.id, 'resend' as any)}><span className="icon">forward_to_inbox</span></button>}
                 </td>
               </tr>
             ))}

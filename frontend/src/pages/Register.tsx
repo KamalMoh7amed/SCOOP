@@ -18,13 +18,14 @@ export default function Register() {
     } catch (x: any) { setErr(x.message) } finally { setBusy(false) }
   }
 
+  if (ev && !ev.isOpen) return <div className="card"><div className="error">Registration is closed</div></div>
   if (!ev) return err ? <div className="error">{err}</div> : <p>Loading…</p>
   if (done) return <div className="card"><div className="success">{done}</div></div>
   return (
     <form className="card" onSubmit={submit}>
       <div className="row">{ev.logoUrl && <img className="logo" src={ev.logoUrl} alt="" />}<h1>{ev.name}</h1></div>
-      <label htmlFor="name">Name</label><input id="name" name="name" required />
-      <label htmlFor="email">Email</label><input id="email" name="email" type="email" required />
+      <label htmlFor="name">Name *</label><input id="name" name="name" required maxLength={120} dir="auto" />
+      <label htmlFor="email">Email *</label><input id="email" name="email" type="email" required maxLength={200} />
       {ev.fields.map((f: any) => (
         <div key={f.key}>
           <label htmlFor={f.key}>{f.label}{f.required && ' *'}</label>
@@ -35,7 +36,7 @@ export default function Register() {
               </select>
             : f.type === 'file' || f.type === 'image'
               ? <input id={f.key} name={f.key} type="file" accept={f.type === 'image' ? 'image/*' : '.pdf,image/*'} required={f.required} />
-              : <input id={f.key} name={f.key} type={f.type === 'phone' ? 'tel' : f.type} required={f.required} />}
+              : <input id={f.key} name={f.key} type={f.type === 'phone' ? 'tel' : f.type} required={f.required} maxLength={500} dir="auto" />}
         </div>
       ))}
       {ev.packages.length > 0 && <>

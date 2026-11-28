@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api } from '../api'
 
 const TYPES = ['text', 'email', 'phone', 'number', 'select', 'file', 'image']
-const blank = { name: '', description: '', logoUrl: '', isOpen: true, acceptanceSubject: 'You are accepted', acceptanceBody: 'Congratulations, you were accepted.', fields: [] as any[], packages: [] as any[] }
+const blank = { registrationDeadline: '' as string | null, capacity: '' as string | number | null, name: '', description: '', logoUrl: '', isOpen: true, acceptanceSubject: 'You are accepted', acceptanceBody: 'Congratulations, you were accepted.', fields: [] as any[], packages: [] as any[] }
 
 export default function EventEditor() {
   const { id } = useParams(); const nav = useNavigate()
@@ -29,6 +29,10 @@ export default function EventEditor() {
         <label>Name</label><input value={ev.name} onChange={e => set('name', e.target.value)} />
         <label>Description</label><textarea rows={3} value={ev.description || ''} onChange={e => set('description', e.target.value)} />
         <label>Logo URL</label><input value={ev.logoUrl || ''} onChange={e => set('logoUrl', e.target.value)} />
+        <div className="row">
+          <div style={{ flex: 1 }}><label>Registration deadline (optional)</label><input type="datetime-local" value={(ev.registrationDeadline || '').slice(0, 16)} onChange={e => set('registrationDeadline', e.target.value ? new Date(e.target.value).toISOString() : null)} /></div>
+          <div style={{ flex: 1 }}><label>Capacity (optional)</label><input type="number" min={1} value={ev.capacity ?? ''} onChange={e => set('capacity', e.target.value ? +e.target.value : null)} /></div>
+        </div>
         <label><input type="checkbox" style={{ width: 'auto' }} checked={ev.isOpen} onChange={e => set('isOpen', e.target.checked)} /> Open for registration</label>
       </div>
       <div className="card">

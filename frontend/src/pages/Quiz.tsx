@@ -27,9 +27,11 @@ export default function Quiz() {
     const report = () => { if (running()) api(`/events/${id}/quiz/exit`, { method: 'POST' }).catch(() => {}) }
     const onFs = () => { const inFs = !!document.fullscreenElement; setFsOk(inFs); if (!inFs) report() }
     const onVis = () => { if (document.hidden) report() }
+    const block = (e: Event) => { if (running()) e.preventDefault() }
+    for (const t of ['copy', 'cut', 'paste', 'contextmenu']) document.addEventListener(t, block)
     document.addEventListener('fullscreenchange', onFs)
     document.addEventListener('visibilitychange', onVis)
-    return () => { document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('visibilitychange', onVis) }
+    return () => { for (const t of ['copy', 'cut', 'paste', 'contextmenu']) document.removeEventListener(t, block); document.removeEventListener('fullscreenchange', onFs); document.removeEventListener('visibilitychange', onVis) }
   }, [id, st])
 
   const submit = useCallback(async (choice: number | null) => {

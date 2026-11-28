@@ -32,3 +32,6 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:10px 8p
 .timer.low>div{background:var(--bad)}
 .logo{height:44px;border-radius:8px}
 @media(max-width:600px){.nav{padding:10px 12px}h1{font-size:22px}}
+td.actions{display:table-cell;white-space:nowrap}td.actions .btn{margin-inline-end:6px}
+:dir(rtl) .icon{transform:none}
+input[dir=auto],textarea{unicode-bidi:plaintext}

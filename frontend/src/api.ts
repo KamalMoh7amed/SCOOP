@@ -22,3 +22,12 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
   if (!res.ok) throw new Error(data?.error || (res.status === 429 ? 'Too many attempts, try again soon' : `Request failed (${res.status})`))
   return data as T
 }
+
+export async function download(path: string, filename: string) {
+  const auth = getAuth()
+  const res = await fetch(`/api${path}`, { headers: auth ? { Authorization: `Bearer ${auth.token}` } : {} })
+  if (!res.ok) throw new Error('Download failed')
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a'); a.href = url; a.download = filename; a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}

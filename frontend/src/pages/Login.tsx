@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, type Auth } from '../api'
 
 export default function Login({ onLogin }: { onLogin: (a: Auth) => void }) {
@@ -14,6 +15,7 @@ export default function Login({ onLogin }: { onLogin: (a: Auth) => void }) {
       <label htmlFor="p">Password</label><input id="p" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
       {err && <div className="error">{err}</div>}
       <p><button className="btn">Log in</button></p>
+      <p><Link to="/forgot">Forgot your password?</Link></p>
     </form>
   )
 }
