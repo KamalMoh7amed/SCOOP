@@ -22,6 +22,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     };
 });
 builder.Services.AddAuthorization();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Smtp:Host"]))
+    builder.Services.AddSingleton<Scope.Api.Services.IEmailSender, Scope.Api.Services.SmtpEmailSender>();
+else
+    builder.Services.AddSingleton<Scope.Api.Services.IEmailSender, Scope.Api.Services.LogEmailSender>();
 builder.Services.AddControllers();
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p
     .WithOrigins((builder.Configuration["Cors:Origins"] ?? "http://localhost:5173").Split(','))
