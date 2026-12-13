@@ -25,7 +25,7 @@ public class EventService(IEventRepository events)
         return ServiceResult<EventDto>.Ok(new EventDto(
             e.Name, e.Description, e.LogoUrl, e.IsOpen, e.AcceptanceSubject, e.AcceptanceBody,
             e.Fields.OrderBy(f => f.Order).Select(f => new FieldDto(f.Key, f.Label, f.Type, f.Options, f.Required, f.Order)).ToList(),
-            e.Packages.Select(p => new PackageDto(p.Name, p.Description, p.Price)).ToList(),
+            e.Packages.OrderBy(p => p.Id).Select(p => new PackageDto(p.Name, p.Description, p.Price, p.Id)).ToList(),
             e.RegistrationDeadline, e.Capacity, e.StartsAt, e.Place,
             e.PaymentEnabled, e.InstaPayHandle, e.WalletNumber, e.PaymentInstructions, e.InstaPayEnabled, e.WalletEnabled,
             e.TicketEnabled, e.TicketTagline, e.TicketPostText, e.TicketSponsorPath is not null, PayMethods.Read(e)));
@@ -143,11 +143,16 @@ public class EventService(IEventRepository events)
             // registration would lose the package (and with it the ticket type and the meal).
             var existing = e.Packages.ToList();
             var kept = new List<Package>();
-            foreach (var p in dto.Packages)
+            for (var i = 0; i < dto.Packages.Count; i++)
             {
+                var p = dto.Packages[i];
                 var name = (p.Name ?? "").Trim();
+                // Id first (what the admin screen sends now), then the same name, then the same
+                // position: renaming a package must reuse its row, or every registration pointing
+                // at it loses the ticket type and the meal.
                 var match = (p.Id is int pid ? existing.FirstOrDefault(x => x.Id == pid) : null)
-                            ?? existing.FirstOrDefault(x => !kept.Contains(x) && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+                            ?? existing.FirstOrDefault(x => !kept.Contains(x) && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
+                            ?? (i < existing.Count && !kept.Contains(existing[i]) ? existing[i] : null);
                 if (match is not null && !kept.Contains(match))
                 {
                     match.Name = name;

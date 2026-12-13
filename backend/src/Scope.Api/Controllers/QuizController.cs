@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Scope.Application.Common;
 using Scope.Application.Common.Security;
 using Scope.Application.DTOs;
+using Scope.Application.Interfaces;
 using Scope.Application.Services;
 
 namespace Scope.Api.Controllers;
@@ -34,6 +35,24 @@ public class QuizController(QuizService quizzes, IWebHostEnvironment env) : ApiC
 
     [HttpPost("api/events/{eventId:int}/quizzes"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(int eventId, QuizDto dto) => ToResult(await quizzes.Create(eventId, dto));
+
+    /// The QR for the public quiz link, ready to print or show at the door. The link is built from the
+    /// configured frontend URL, so it is right on the live site and on a preview host alike.
+    [HttpGet("api/quizzes/{quizId:int}/qr.png"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> Qr(int quizId, [FromServices] IQuizRepository repo,
+        [FromServices] Microsoft.Extensions.Options.IOptions<AppOptions> options, [FromQuery] string? baseUrl = null)
+    {
+        var quiz = await repo.FindAsync(quizId);
+        if (quiz is null || string.IsNullOrWhiteSpace(quiz.PublicCode)) return NotFound();
+        // The admin screen passes the address it is open on, so the QR matches the host people will use.
+        var root = (string.IsNullOrWhiteSpace(baseUrl) || !baseUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? options.Value.FrontendUrl : baseUrl).TrimEnd('/');
+        var link = $"{root}/q/{quiz.PublicCode}";
+        using var gen = new QRCoder.QRCodeGenerator();
+        using var data = gen.CreateQrCode(link, QRCoder.QRCodeGenerator.ECCLevel.M);
+        var png = new QRCoder.PngByteQRCode(data).GetGraphic(10, new byte[] { 13, 57, 96, 255 }, new byte[] { 255, 255, 255, 255 });
+        Response.Headers.CacheControl = "no-store";
+        return File(png, "image/png");
+    }
 
     [HttpPut("api/quizzes/{quizId:int}"), Authorize(Roles = "Admin")]
     public async Task<IActionResult> Update(int quizId, QuizDto dto) => ToResult(await quizzes.Update(quizId, dto));

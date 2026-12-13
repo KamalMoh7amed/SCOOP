@@ -107,7 +107,7 @@ export interface RegistrationRow {
 
 export interface QuizQuestionDraft { id?: number; text: string; options: string[]; correctIndex: number; seconds: number; imageUrl?: string | null }
 export interface QuizDraft { title: string; questions: QuizQuestionDraft[] }
-export interface AdminQuiz extends QuizDraft { id: number; isOpen: boolean; hasAttempts: boolean; resultsPublished: boolean }
+export interface AdminQuiz extends QuizDraft { id: number; isOpen: boolean; hasAttempts: boolean; resultsPublished: boolean; publicCode?: string | null }
 export interface Profile { name: string; email: string }
 export interface QuizResultRow {
   name: string; email: string; state: 'NotTaken' | 'InProgress' | 'Exited' | 'Finished'

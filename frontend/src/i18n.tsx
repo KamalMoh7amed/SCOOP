@@ -94,6 +94,8 @@ const AR: Record<string, string> = {
   'Edit registration': 'تعديل التسجيل',
   'Continue': 'أكمل',
   'Quizzes': 'الاختبارات',
+  'Quiz link': 'لينك الاختبار', 'Copy link': 'انسخ اللينك', 'Open link': 'افتح اللينك',
+  'Print the QR or share the link with the attendees.': 'اطبع الـQR أو ابعت اللينك للمشاركين.',
   'New quiz': 'اختبار جديد',
   'Delete this quiz and its results?': 'حذف هذا الاختبار ونتائجه؟',
   'No quizzes yet. Each quiz is one topic or section; attendees only see it while it is open.': 'لا توجد اختبارات بعد. كل اختبار لموضوع أو قسم، ولا يظهر للمشاركين إلا وهو مفتوح.',
