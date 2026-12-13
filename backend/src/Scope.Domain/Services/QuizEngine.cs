@@ -28,7 +28,7 @@ public static class QuizEngine
     }
 
     /// Returns false if the answer is late or for the wrong question.
-    public static bool Answer(QuizAttempt a, IReadOnlyList<Question> questions, int questionId, int selected, DateTime now)
+    public static bool Answer(QuizAttempt a, IReadOnlyList<Question> questions, int questionId, int? selected, DateTime now)
     {
         Advance(a, questions, now);
         if (a.FinishedAt is not null || a.CurrentIndex >= questions.Count) return false;

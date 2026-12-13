@@ -56,14 +56,15 @@ public class SecurityTests(Factory f) : IClassFixture<Factory>
         var admin = await Admin();
         var id = await NewEvent(admin, new { name = "U", isOpen = true, fields = new[] { new { key = "idf", label = "ID", type = "file", options = (string?)null, required = true, order = 0 } } });
         var anon = f.CreateClient();
+        var att = await Util.Signup(f, "a@u.com");
         var bad = new MultipartFormDataContent { { new StringContent("A"), "name" }, { new StringContent("a@u.com"), "email" } };
         bad.Add(new ByteArrayContent(System.Text.Encoding.UTF8.GetBytes("<script>alert(1)</script>")), "idf", "x.png");
-        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsync($"/api/events/{id}/register", bad)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await att.PostAsync($"/api/events/{id}/register", bad)).StatusCode);
 
         var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
         var good = new MultipartFormDataContent { { new StringContent("A"), "name" }, { new StringContent("a@u.com"), "email" } };
         good.Add(new ByteArrayContent(png), "idf", "x.png");
-        Assert.Equal(HttpStatusCode.OK, (await anon.PostAsync($"/api/events/{id}/register", good)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await att.PostAsync($"/api/events/{id}/register", good)).StatusCode);
         var regs = await J(await admin.GetAsync($"/api/events/{id}/registrations"));
         var rid = regs[0].GetProperty("id").GetInt32();
         Assert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync($"/api/registrations/{rid}/files/idf")).StatusCode);
@@ -76,12 +77,11 @@ public class SecurityTests(Factory f) : IClassFixture<Factory>
     {
         var admin = await Admin();
         var full = await NewEvent(admin, new { name = "Cap", isOpen = true, capacity = 1 });
-        var anon = f.CreateClient();
-        MultipartFormDataContent F(string e) => new() { { new StringContent("A"), "name" }, { new StringContent(e), "email" } };
-        Assert.Equal(HttpStatusCode.OK, (await anon.PostAsync($"/api/events/{full}/register", F("c1@x.com"))).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsync($"/api/events/{full}/register", F("c2@x.com"))).StatusCode);
+        var c1 = await Util.Signup(f, "c1@x.com"); var c2 = await Util.Signup(f, "c2@x.com"); var c3 = await Util.Signup(f, "c3@x.com");
+        Assert.Equal(HttpStatusCode.OK, (await c1.PostAsync($"/api/events/{full}/register", Util.Empty())).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c2.PostAsync($"/api/events/{full}/register", Util.Empty())).StatusCode);
         var past = await NewEvent(admin, new { name = "Old", isOpen = true, registrationDeadline = DateTime.UtcNow.AddDays(-1) });
-        Assert.Equal(HttpStatusCode.BadRequest, (await anon.PostAsync($"/api/events/{past}/register", F("c3@x.com"))).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await c3.PostAsync($"/api/events/{past}/register", Util.Empty())).StatusCode);
     }
 
     [Fact]
@@ -89,8 +89,8 @@ public class SecurityTests(Factory f) : IClassFixture<Factory>
     {
         var admin = await Admin();
         var id = await NewEvent(admin, new { name = "Csv", isOpen = true });
-        var m = new MultipartFormDataContent { { new StringContent("=HYPERLINK(\"x\")"), "name" }, { new StringContent("c@x.com"), "email" } };
-        await f.CreateClient().PostAsync($"/api/events/{id}/register", m);
+        var cu = await Util.Signup(f, "c@x.com", "=HYPERLINK(\"x\")");
+        await cu.PostAsync($"/api/events/{id}/register", Util.Empty());
         var csv = await (await admin.GetAsync($"/api/events/{id}/registrations.csv")).Content.ReadAsStringAsync();
         Assert.Contains("\"'=HYPERLINK", csv);
     }

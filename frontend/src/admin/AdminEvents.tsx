@@ -18,7 +18,7 @@ export default function AdminEvents() {
           <div className="row">{e.logoUrl && <img className="logo" src={e.logoUrl} alt="" />}<div><strong>{e.name}</strong><div className="muted">{e.registrations} registrations · {e.isOpen ? 'Open' : 'Closed'}</div></div></div>
           <div className="row">
             <Link className="btn ghost sm" to={`/admin/events/${e.id}/registrations`}><span className="icon">groups</span>{t('Registrations')}</Link>
-            <Link className="btn ghost sm" to={`/admin/events/${e.id}/quiz`}><span className="icon">quiz</span>{t('Quiz')}</Link>
+            <Link className="btn ghost sm" to={`/admin/events/${e.id}/quizzes`}><span className="icon">quiz</span>{t('Quizzes')}</Link>
             <Link className="btn ghost sm" to={`/admin/events/${e.id}`}><span className="icon">edit</span>{t('Edit')}</Link>
             <button className="btn bad sm" onClick={() => del(e.id)}><span className="icon">delete</span></button>
           </div>

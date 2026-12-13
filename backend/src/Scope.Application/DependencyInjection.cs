@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
         services.AddScoped<EventService>();
         services.AddScoped<QuizService>();
+        services.AddScoped<PublicQuizService>();
         services.AddScoped<RegistrationService>();
         return services;
     }

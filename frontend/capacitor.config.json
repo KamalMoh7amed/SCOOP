@@ -1,0 +1,1 @@
+{ "appId": "com.scope.events", "appName": "SCOPE Events", "webDir": "dist", "android": { "allowMixedContent": false } }

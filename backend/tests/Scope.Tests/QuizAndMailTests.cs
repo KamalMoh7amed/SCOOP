@@ -91,7 +91,7 @@ public class QuizAndMailTests(Factory f) : IClassFixture<Factory>
     {
         var admin = await Login(f.CreateClient(), "admin@test.com", "AdminPass123");
         var id = (await J(await admin.PostAsJsonAsync("/api/events", new { name = "Res", isOpen = true, acceptanceBody = "Hi\nthere <b>" }))).GetProperty("id").GetInt32();
-        await admin.PutAsJsonAsync($"/api/events/{id}/quiz", new
+        var qid = (await J(await admin.PostAsJsonAsync($"/api/events/{id}/quizzes", new
         {
             title = "T", questions = new[]
             {
@@ -99,48 +99,47 @@ public class QuizAndMailTests(Factory f) : IClassFixture<Factory>
                 new { text = "b", options = new[] { "x", "y" }, correctIndex = 1, seconds = 30 },
                 new { text = "c", options = new[] { "x", "y" }, correctIndex = 1, seconds = 30 },
             }
-        });
-        var anon = f.CreateClient();
-        var form = new MultipartFormDataContent { { new StringContent("Sara"), "name" }, { new StringContent("sara@res.com"), "email" } };
-        await anon.PostAsync($"/api/events/{id}/register", form);
+        }))).GetProperty("id").GetInt32();
+        var user = await Util.Signup(f, "sara@res.com", "Sara");
+        await user.PostAsync($"/api/events/{id}/register", Util.Empty());
         var rid = (await J(await admin.GetAsync($"/api/events/{id}/registrations")))[0].GetProperty("id").GetInt32();
         await admin.PostAsync($"/api/registrations/{rid}/accept", null);
 
         var mail = LogEmailSender.Outbox.Last(m => m.To == "sara@res.com");
         Assert.Contains("Hi<br/>there &lt;b&gt;", mail.Body);             // body is HTML-encoded, newlines kept
-        var token = System.Text.RegularExpressions.Regex.Match(mail.Body, "token=([0-9A-F]+)").Groups[1].Value;
-        var user = f.CreateClient();
-        await user.PostAsJsonAsync("/api/auth/set-password", new { token, password = "Secret123" });
-        await Login(user, "sara@res.com", "Secret123");
 
+        // closed quiz is hidden
+        Assert.Equal(HttpStatusCode.NotFound, (await user.PostAsync($"/api/quizzes/{qid}/start", null)).StatusCode);
+        await admin.PostAsJsonAsync($"/api/quizzes/{qid}/open", new { open = true });
         // not started: nothing to resume
-        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/events/{id}/quiz/state")).StatusCode);
-        var st = await J(await user.PostAsync($"/api/events/{id}/quiz/start", null));
+        Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/quizzes/{qid}/state")).StatusCode);
+        var st = await J(await user.PostAsync($"/api/quizzes/{qid}/start", null));
         Assert.Equal(0, st.GetProperty("index").GetInt32());
         Assert.InRange(st.GetProperty("secondsLeft").GetInt32(), 28, 30);
 
         var q1 = st.GetProperty("question").GetProperty("id").GetInt32();
-        Assert.Equal(HttpStatusCode.BadRequest, (await user.PostAsJsonAsync($"/api/events/{id}/quiz/answer", new { questionId = q1, selectedIndex = 9 })).StatusCode);
-        st = await J(await user.PostAsJsonAsync($"/api/events/{id}/quiz/answer", new { questionId = q1, selectedIndex = 0 })); // correct
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.PostAsJsonAsync($"/api/quizzes/{qid}/answer", new { questionId = q1, selectedIndex = 9 })).StatusCode);
+        st = await J(await user.PostAsJsonAsync($"/api/quizzes/{qid}/answer", new { questionId = q1, selectedIndex = 0 })); // correct
         // "reload": start again resumes at question 2, doesn't reset
-        st = await J(await user.PostAsync($"/api/events/{id}/quiz/start", null));
+        st = await J(await user.PostAsync($"/api/quizzes/{qid}/start", null));
         Assert.Equal(1, st.GetProperty("index").GetInt32());
         var q2 = st.GetProperty("question").GetProperty("id").GetInt32();
         // replaying an old question id is ignored
-        st = await J(await user.PostAsJsonAsync($"/api/events/{id}/quiz/answer", new { questionId = q1, selectedIndex = 0 }));
+        st = await J(await user.PostAsJsonAsync($"/api/quizzes/{qid}/answer", new { questionId = q1, selectedIndex = 0 }));
         Assert.Equal(1, st.GetProperty("index").GetInt32());
-        st = await J(await user.PostAsJsonAsync($"/api/events/{id}/quiz/answer", new { questionId = q2, selectedIndex = 0 })); // wrong
+        st = await J(await user.PostAsJsonAsync($"/api/quizzes/{qid}/answer", new { questionId = q2, selectedIndex = 0 })); // wrong
         var q3 = st.GetProperty("question").GetProperty("id").GetInt32();
-        st = await J(await user.PostAsJsonAsync($"/api/events/{id}/quiz/answer", new { questionId = q3, selectedIndex = 1 })); // correct
+        st = await J(await user.PostAsJsonAsync($"/api/quizzes/{qid}/answer", new { questionId = q3, selectedIndex = 1 })); // correct
 
         Assert.True(st.GetProperty("finished").GetBoolean());
         Assert.Equal(2, st.GetProperty("correct").GetInt32());
         Assert.Equal(1, st.GetProperty("wrong").GetInt32());
         Assert.Equal(0, st.GetProperty("unanswered").GetInt32());
         Assert.Equal(3, st.GetProperty("total").GetInt32());
-        Assert.Equal(67, st.GetProperty("percent").GetInt32());
-        // start after finishing shows the same result, doesn't allow a retake
-        st = await J(await user.PostAsync($"/api/events/{id}/quiz/start", null));
+        // 2 of 3 correct plus the speed bonus for finishing in seconds: above 66.7, well under 100.
+        Assert.InRange(st.GetProperty("percent").GetDouble(), 66.7, 100);
+        Assert.True(st.GetProperty("secondsTaken").GetInt32() >= 0);
+        st = await J(await user.PostAsync($"/api/quizzes/{qid}/start", null));
         Assert.True(st.GetProperty("finished").GetBoolean());
         Assert.Equal(2, st.GetProperty("score").GetInt32());
 
@@ -156,19 +155,15 @@ public class QuizAndMailTests(Factory f) : IClassFixture<Factory>
     {
         var admin = await Login(f.CreateClient(), "admin@test.com", "AdminPass123");
         var id = (await J(await admin.PostAsJsonAsync("/api/events", new { name = "Gate", isOpen = true }))).GetProperty("id").GetInt32();
-        await admin.PutAsJsonAsync($"/api/events/{id}/quiz", new { title = "T", questions = new[] { new { text = "a", options = new[] { "x", "y" }, correctIndex = 0, seconds = 30 } } });
-        // another accepted user from a different event
+        var qid = await Util.NewQuiz(admin, id, open: true, n: 1);
         var other = (await J(await admin.PostAsJsonAsync("/api/events", new { name = "Other", isOpen = true }))).GetProperty("id").GetInt32();
-        var anon = f.CreateClient();
-        await anon.PostAsync($"/api/events/{other}/register", new MultipartFormDataContent { { new StringContent("Z"), "name" }, { new StringContent("z@gate.com"), "email" } });
+        var user = await Util.Signup(f, "z@gate.com", "Z");
+        await user.PostAsync($"/api/events/{other}/register", Util.Empty());
         var rid = (await J(await admin.GetAsync($"/api/events/{other}/registrations")))[0].GetProperty("id").GetInt32();
         await admin.PostAsync($"/api/registrations/{rid}/accept", null);
-        var token = System.Text.RegularExpressions.Regex.Match(LogEmailSender.Outbox.Last(m => m.To == "z@gate.com").Body, "token=([0-9A-F]+)").Groups[1].Value;
-        var user = f.CreateClient();
-        await user.PostAsJsonAsync("/api/auth/set-password", new { token, password = "Secret123" });
-        await Login(user, "z@gate.com", "Secret123");
-        Assert.Equal(HttpStatusCode.NotFound, (await user.PostAsync($"/api/events/{id}/quiz/start", null)).StatusCode);
-        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync($"/api/events/{id}/quiz/admin")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await user.PostAsync($"/api/quizzes/{qid}/start", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync($"/api/events/{id}/quizzes")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.GetAsync($"/api/quizzes/{qid}/results")).StatusCode);
     }
 
     [Fact]
@@ -181,7 +176,10 @@ public class QuizAndMailTests(Factory f) : IClassFixture<Factory>
         }));
         var admin = await Login(failing.CreateClient(), "admin@test.com", "AdminPass123");
         var id = (await J(await admin.PostAsJsonAsync("/api/events", new { name = "Mail", isOpen = true }))).GetProperty("id").GetInt32();
-        await failing.CreateClient().PostAsync($"/api/events/{id}/register", new MultipartFormDataContent { { new StringContent("M"), "name" }, { new StringContent("m@mail.com"), "email" } });
+        var c = failing.CreateClient();
+        var s0 = await c.PostAsJsonAsync("/api/auth/signup", new { name = "M", email = "m@mail.com", password = "Password123" });
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await J(s0)).GetProperty("token").GetString());
+        await c.PostAsync($"/api/events/{id}/register", Util.Empty());
         var rid = (await J(await admin.GetAsync($"/api/events/{id}/registrations")))[0].GetProperty("id").GetInt32();
         var r = await J(await admin.PostAsync($"/api/registrations/{rid}/accept", null));
         Assert.Equal("Accepted", r.GetProperty("status").GetString());

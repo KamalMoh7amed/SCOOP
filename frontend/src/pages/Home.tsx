@@ -11,7 +11,7 @@ export default function Home() {
   useEffect(() => { api<PublicEvent[]>('/events').then(setEvents).catch(e => setErr(errorMessage(e))) }, [])
   return (
     <>
-      <h1>{t('Open events')}</h1>
+      <div className="hero"><img src="/favicon.png" alt="" style={{ height: 64, borderRadius: 12, background: '#fff' }} /><div><h1>{t('Open events')}</h1><p>AAPG Suez Chapter</p></div></div>
       {err && <div className="error">{err}</div>}
       {events?.length === 0 && <p className="muted">{t('No events are open for registration right now.')}</p>}
       <div className="grid">

@@ -1,5 +1,5 @@
 const KEY = 'scope.auth'
-export type Auth = { token: string; role: 'Admin' | 'User'; email: string }
+export type Auth = { token: string; role: 'Admin' | 'User' | 'Scanner'; email: string; name?: string }
 
 export const getAuth = (): Auth | null => {
   try { return JSON.parse(localStorage.getItem(KEY) || 'null') } catch { return null }
@@ -8,6 +8,11 @@ export const setAuth = (a: Auth | null) => {
   if (a) localStorage.setItem(KEY, JSON.stringify(a)); else localStorage.removeItem(KEY)
 }
 
+const BASE_KEY = 'scope.apiBase'
+export const getApiBase = (): string =>
+  (localStorage.getItem(BASE_KEY) || (import.meta.env.VITE_API_BASE as string | undefined) || '').replace(/\/+$/, '')
+export const setApiBase = (v: string) => { if (v.trim()) localStorage.setItem(BASE_KEY, v.trim()); else localStorage.removeItem(BASE_KEY) }
+
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const headers: Record<string, string> = {}
   const auth = getAuth()
@@ -15,7 +20,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   let body: BodyInit | undefined
   if (opts.form) body = opts.form
   else if (opts.body !== undefined) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(opts.body) }
-  const res = await fetch(`/api${path}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body })
+  const res = await fetch(`${getApiBase()}/api${path}`, { method: opts.method ?? (body ? 'POST' : 'GET'), headers, body })
   if (res.status === 401 && auth) setAuth(null)
   const text = await res.text()
   const data = text ? JSON.parse(text) : null
@@ -25,9 +30,11 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 
 export async function download(path: string, filename: string) {
   const auth = getAuth()
-  const res = await fetch(`/api${path}`, { headers: auth ? { Authorization: `Bearer ${auth.token}` } : {} })
+  const res = await fetch(`${getApiBase()}/api${path}`, { headers: auth ? { Authorization: `Bearer ${auth.token}` } : {} })
   if (!res.ok) throw new Error('Download failed')
   const url = URL.createObjectURL(await res.blob())
   const a = document.createElement('a'); a.href = url; a.download = filename; a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export const ticketUrl = (code: string) => `${getApiBase()}/api/tickets/${code}.png`

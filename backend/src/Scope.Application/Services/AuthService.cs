@@ -35,7 +35,24 @@ public class AuthService(IUserRepository users, TokenService tokens, IEmailSende
         user!.FailedLogins = 0; user.LockedUntil = null;
         if (needsRehash) user.PasswordHash = PasswordHasher.Hash(dto.Password!); // transparently upgrade old hashes
         await users.SaveChangesAsync();
-        return ServiceResult<AuthTokenDto>.Ok(new AuthTokenDto(tokens.Create(user), user.Role.ToString(), user.Email));
+        return ServiceResult<AuthTokenDto>.Ok(new AuthTokenDto(tokens.Create(user), user.Role.ToString(), user.Email, user.Name));
+    }
+
+    public async Task<ServiceResult<AuthTokenDto>> Signup(SignupDto dto)
+    {
+        var mail = (dto.Email ?? "").Trim().ToLowerInvariant();
+        var name = (dto.Name ?? "").Trim();
+        if (name.Length is 0 or > 120 || !System.Net.Mail.MailAddress.TryCreate(mail, out var parsed) || parsed.Address != mail || mail.Length > 200)
+            return ServiceResult<AuthTokenDto>.BadRequest("Name and a valid email are required");
+        if (!PasswordPolicy.IsValid(dto.Password, out var why)) return ServiceResult<AuthTokenDto>.BadRequest("Password " + why);
+        var existing = await users.FindByEmailAsync(mail);
+        if (existing is not null && existing.PasswordHash is not null) return ServiceResult<AuthTokenDto>.Conflict("This email already has an account. Log in or reset your password.");
+        var user = existing ?? new AppUser { Email = mail, Role = Role.User };
+        user.Name = name; user.PasswordHash = PasswordHasher.Hash(dto.Password);
+        user.SetupToken = null; user.SetupTokenExpiresAt = null;
+        if (existing is null) await users.AddAsync(user);
+        await users.SaveChangesAsync();
+        return ServiceResult<AuthTokenDto>.Ok(new AuthTokenDto(tokens.Create(user), user.Role.ToString(), user.Email, user.Name));
     }
 
     public async Task<ServiceResult<AuthTokenDto>> SetPassword(SetPasswordDto dto)
@@ -48,7 +65,16 @@ public class AuthService(IUserRepository users, TokenService tokens, IEmailSende
         user.PasswordHash = PasswordHasher.Hash(dto.Password);
         user.SetupToken = null; user.SetupTokenExpiresAt = null; user.FailedLogins = 0; user.LockedUntil = null;
         await users.SaveChangesAsync();
-        return ServiceResult<AuthTokenDto>.Ok(new AuthTokenDto(tokens.Create(user), user.Role.ToString(), user.Email));
+        return ServiceResult<AuthTokenDto>.Ok(new AuthTokenDto(tokens.Create(user), user.Role.ToString(), user.Email, user.Name));
+    }
+
+    /// Lets the set-password page show the locked email for a valid link.
+    public async Task<ServiceResult<SetupInfoDto>> SetupInfo(string? token)
+    {
+        if (string.IsNullOrEmpty(token)) return ServiceResult<SetupInfoDto>.BadRequest("Link is invalid or expired");
+        var user = await users.FindBySetupTokenAsync(TokenService.HashToken(token));
+        if (user is null || user.SetupTokenExpiresAt < DateTime.UtcNow) return ServiceResult<SetupInfoDto>.BadRequest("Link is invalid or expired");
+        return ServiceResult<SetupInfoDto>.Ok(new SetupInfoDto(user.Name, user.Email));
     }
 
     // Always answers the same, so it can't be used to find out who is registered.
