@@ -1,6 +1,5 @@
 {
   "rewrites": [
-    { "source": "/q/([^/]+)/?", "destination": "/quiz.html" },
-    { "source": "/((?!assets/|favicon|icons|quiz\\.html).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|favicon|icons).*)", "destination": "/index.html" }
   ]
 }

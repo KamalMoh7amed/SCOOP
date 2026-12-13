@@ -21,6 +21,8 @@ const Quizzes = lazy(() => import('./admin/Quizzes'))
 const QuizResults = lazy(() => import('./admin/QuizResults'))
 const Scan = lazy(() => import('./pages/Scan'))
 const Attendance = lazy(() => import('./admin/Attendance'))
+// the public quiz door: a link or a printed QR brings a participant here
+const PublicQuiz = lazy(() => import('./pages/PublicQuiz'))
 
 export default function App() {
   const [auth, setA] = useState<Auth | null>(getAuth())
@@ -42,7 +44,8 @@ export default function App() {
 
   return (
     <>
-      <nav className="nav">
+      {/* the public quiz door is a participant page: no site chrome around it */}
+      {!loc.pathname.startsWith('/q/') && <nav className="nav">
         <Link to="/" className="brand"><img src="/logo.png" alt="AAPG Suez Chapter" /></Link>
         {auth?.role === 'Admin' && <Link to="/admin"><span className="icon">dashboard</span> {t('Admin')}</Link>}
         {auth?.role === 'User' && <Link to="/account"><span className="icon">account_circle</span> {t('My account')}</Link>}
@@ -52,7 +55,7 @@ export default function App() {
         {auth
           ? <button className="btn ghost sm" onClick={logout}><span className="icon">logout</span>{t('Log out')}</button>
           : <><Link to="/signup"><span className="icon">person_add</span> {t('Create an account')}</Link><Link to="/login"><span className="icon">login</span> {t('Log in')}</Link></>}
-      </nav>
+      </nav>}
       {tour && <Tour steps={auth?.role === 'Admin' ? ADMIN_STEPS : USER_STEPS} onClose={closeTour} />}
       <div className="container">
         <Suspense fallback={<p className="muted">{t('Loading…')}</p>}>
@@ -66,6 +69,7 @@ export default function App() {
           <Route path="/account" element={user(<MyEvents />)} />
           <Route path="/me" element={<Navigate to="/account" />} />
           <Route path="/quizzes/:id" element={user(<Quiz />)} />
+          <Route path="/q/:code" element={<PublicQuiz />} />
           <Route path="/pay/:token" element={<Navigate to="/account" />} />
           <Route path="/ticket/:code" element={<Ticket />} />
           <Route path="/events/:id/pay" element={<Navigate to="/account" />} />

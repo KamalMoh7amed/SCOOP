@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { useT } from '../i18n'
+import { useI18n } from '../i18n'
 import { api, getApiBase } from '../api'
 import { errorMessage } from '../types'
 
@@ -20,7 +20,7 @@ const storeKey = (code: string) => `scope.quiz.${code}`
  * registered with, and one live session follows them until the round ends.
  */
 export default function PublicQuiz() {
-  const t = useT()
+  const { t, lang, setLang } = useI18n()
   const { code = '' } = useParams()
   const [info, setInfo] = useState<QuizInfo | null>(null)
   const [token, setToken] = useState<string>(() => localStorage.getItem(storeKey(code)) || '')
@@ -89,6 +89,12 @@ export default function PublicQuiz() {
 
   const head = (
     <div className="card">
+      <div className="row spread" style={{ marginBottom: 6 }}>
+        <span className="chip">SCOPE</span>
+        <button className="btn ghost sm" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}>
+          <span className="icon">translate</span>{lang === 'ar' ? 'English' : 'العربية'}
+        </button>
+      </div>
       <h1 style={{ marginBottom: 4 }} dir="auto">{info.title}</h1>
       <p className="muted" style={{ margin: 0 }} dir="auto">{info.eventName}</p>
     </div>
