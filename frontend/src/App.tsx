@@ -23,6 +23,7 @@ const Scan = lazy(() => import('./pages/Scan'))
 const Attendance = lazy(() => import('./admin/Attendance'))
 // the public quiz door: a link or a printed QR brings a participant here
 const PublicQuiz = lazy(() => import('./pages/PublicQuiz'))
+const ProjectorQr = lazy(() => import('./admin/ProjectorQr'))
 
 export default function App() {
   const [auth, setA] = useState<Auth | null>(getAuth())
@@ -45,7 +46,7 @@ export default function App() {
   return (
     <>
       {/* the public quiz door is a participant page: no site chrome around it */}
-      {!loc.pathname.startsWith('/q/') && <nav className="nav">
+      {!loc.pathname.startsWith('/q/') && !loc.pathname.endsWith('/qr') && <nav className="nav">
         <Link to="/" className="brand"><img src="/logo.png" alt="AAPG Suez Chapter" /></Link>
         {auth?.role === 'Admin' && <Link to="/admin"><span className="icon">dashboard</span> {t('Admin')}</Link>}
         {auth?.role === 'User' && <Link to="/account"><span className="icon">account_circle</span> {t('My account')}</Link>}
@@ -81,6 +82,7 @@ export default function App() {
           <Route path="/admin/events/:id/attendance" element={admin(<Attendance />)} />
           <Route path="/admin/events/:id/quizzes" element={admin(<Quizzes />)} />
           <Route path="/admin/events/:id/quizzes/:qid" element={admin(<QuizEditor />)} />
+          <Route path="/admin/events/:id/quizzes/:qid/qr" element={admin(<ProjectorQr />)} />
           <Route path="/admin/quizzes/:qid/results" element={admin(<QuizResults />)} />
         </Routes>
         </Suspense>

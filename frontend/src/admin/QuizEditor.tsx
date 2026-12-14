@@ -31,7 +31,10 @@ export default function QuizEditor() {
         }
       }
       nav(`/admin/events/${id}/quizzes`)
-    } catch (e) { setErr(errorMessage(e)) }
+    } catch (e) {
+      const m = errorMessage(e)
+      setErr(/attempts/i.test(m) ? t('This quiz already has attempts, so its questions cannot be changed. Create a new quiz with the same questions, or clear the attempts.') : m)
+    }
   }
   return (
     <>

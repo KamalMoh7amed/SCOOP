@@ -95,6 +95,12 @@ const AR: Record<string, string> = {
   'Continue': 'أكمل',
   'Quizzes': 'الاختبارات',
   'Quiz link': 'لينك الاختبار', 'Copy link': 'انسخ اللينك', 'Open link': 'افتح اللينك',
+  'Projector QR': 'QR للبروجيكتور', 'Generate link': 'ولّد لينك', 'This quiz has no public link yet.': 'الكويز ده مالوش لينك عام لسه.',
+  'This quiz has no public link yet. Generate one from the quizzes page.': 'الكويز ده مالوش لينك عام. ولّده من صفحة الاختبارات.',
+  'Scan the QR, then type the email you registered with.': 'امسح الـQR واكتب الإيميل اللي سجلت بيه.',
+  'Full screen': 'ملء الشاشة', 'Back to quizzes': 'رجوع للاختبارات',
+  'This quiz already has attempts, so its questions cannot be changed. Create a new quiz with the same questions, or clear the attempts.':
+    'الكويز ده عليه محاولات، فأسئلته مينفعش تتغير. اعمل كويز جديد بنفس الأسئلة، أو امسح المحاولات الأول.',
   'Enter the quiz': 'ادخل الاختبار', 'Type the email you registered with. One session per email.': 'اكتب الإيميل اللي سجلت بيه في الفعالية. جلسة واحدة لكل إيميل.',
   'The quiz is not open yet': 'الاختبار لسه مقفول. استنى المسؤول يفتحه.', 'You finished': 'خلصت الاختبار',
   'You left the quiz before finishing.': 'خرجت من الاختبار قبل ما تخلص.', 's': 'ث',
