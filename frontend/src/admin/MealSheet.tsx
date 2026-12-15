@@ -10,9 +10,9 @@ interface Row {
 }
 interface Data { total: number; withMeal: number; taken: number; notTaken: number; overrides: number; refused: number; noMeal: number; rows: Row[] }
 
-const clock = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }) : ''
+const clock = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
 
-/** The lunch sheet: every attendee, whether their ticket carries a meal, and whether the food was taken. */
+/** The lunch sheet: one readable block per attendee, with the food status on the same line. */
 export default function MealSheet() {
   const t = useT()
   const { id } = useParams()
@@ -80,30 +80,23 @@ export default function MealSheet() {
             <button className={`btn sm ${only === 'not' ? '' : 'ghost'}`} onClick={() => setOnly('not')}>{t('Did not take food yet')}</button>
           </span>
         </div>
-        <div className="atttable">
-          <table>
-            <thead>
-              <tr>
-                <th>{t('Name')}</th><th>{t('Ticket')}</th><th>{t('Meal')}</th><th>{t('Food')}</th><th>{t('Time')}</th><th>{t('By')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(r => (
-                <tr key={r.id} className={r.taken ? 'present' : ''}>
-                  <td dir="auto"><strong>{r.name}</strong><div className="muted" dir="ltr" style={{ fontSize: 12 }}>{r.email}</div></td>
-                  <td>{r.ticketType || '—'}</td>
-                  <td>{r.meal ? <span className="badge Accepted">{t('Yes')}</span> : <span className="badge">{t('No')}</span>}</td>
-                  <td>
-                    {r.taken
-                      ? <span className="badge Accepted">{r.overridden ? t('Override') : t('Took food')}</span>
-                      : <span className="badge Rejected">{t('Not yet')}</span>}
-                  </td>
-                  <td>{clock(r.takenAt)}</td>
-                  <td dir="auto">{r.takenBy || '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+
+        <div className="peoplelist">
+          {rows.map(r => (
+            <div className={`person ${r.taken ? 'in' : ''}`} key={r.id}>
+              <div className="person-head">
+                <strong dir="auto">{r.name}</strong>
+                <span className="muted" dir="ltr">{r.email}</span>
+              </div>
+              <div className="person-meta">
+                <span className="chip">{t('Ticket')} {r.ticketType || '—'}</span>
+                <span className={`chip ${r.meal ? 'ok' : 'ghost'}`}>{r.meal ? t('With a meal') : t('No meal')}</span>
+                {r.taken
+                  ? <span className="chip ok">{r.overridden ? t('Override') : t('Took food')} {clock(r.takenAt)} · {r.takenBy}</span>
+                  : r.meal ? <span className="chip ghost">{t('No food yet')}</span> : null}
+              </div>
+            </div>
+          ))}
         </div>
         {rows.length === 0 && <p className="muted">{t('No one matches this filter.')}</p>}
       </div>

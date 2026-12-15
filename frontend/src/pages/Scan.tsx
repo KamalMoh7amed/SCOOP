@@ -19,7 +19,6 @@ interface ScanResult {
   scannedBy?: string
   firstScannedAt?: string
   firstScannedBy?: string
-  // lunch counter
   mealAt?: string
   mealBy?: string
   firstMealAt?: string
@@ -32,6 +31,7 @@ interface ScanResult {
 interface GateEvent { id: number; name: string; startsAt?: string }
 interface GateStats { validated: number; repeats: number; rejected: number }
 interface MealStats { served: number; overrides: number; rejected: number }
+interface LogRow { code: string; name?: string; result: string; at: string; mode: Mode }
 
 // Times on the gate screen are read at a glance in a right-to-left layout:
 // Latin digits in 24-hour form inside a bidi isolate, so "17:10" never scrambles.
@@ -41,10 +41,13 @@ const clock = (iso?: string) => {
   return '\u2066' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) + '\u2069'
 }
 
-/** Gate and lunch counter: the camera opens by itself, the verdict shows clearly, then the scanner is ready again. */
+/** Gate and lunch counter: the camera opens by itself, the verdict stays until the next ticket. */
 export default function Scan() {
   const t = useT()
   const auth = getAuth()
+  const who = auth?.email || 'scanner'
+  const logKey = `scope.scan.log.${who}`
+  const nameKey = 'scope.scan.name'
   const [mode, setMode] = useState<Mode>('gate')
   const [result, setResult] = useState<ScanResult | null>(null)
   const [busy, setBusy] = useState(false)
@@ -56,9 +59,12 @@ export default function Scan() {
   const [torch, setTorch] = useState(false)
   const [events, setEvents] = useState<GateEvent[]>([])
   const [eventId, setEventId] = useState<number | ''>('')
-  const [recent, setRecent] = useState<{ code: string; name?: string; result: string; at: string }[]>([])
+  const [recent, setRecent] = useState<LogRow[]>(() => {
+    try { return JSON.parse(localStorage.getItem(logKey) || '[]') as LogRow[] } catch { return [] }
+  })
   const [gateStats, setGateStats] = useState<GateStats>({ validated: 0, repeats: 0, rejected: 0 })
   const [mealStats, setMealStats] = useState<MealStats>({ served: 0, overrides: 0, rejected: 0 })
+  const [scannerName, setScannerName] = useState(() => localStorage.getItem(nameKey) || '')
   const [lastPayload, setLastPayload] = useState('')
   const [decisionBusy, setDecisionBusy] = useState(false)
   const [decisionNote, setDecisionNote] = useState('')
@@ -68,7 +74,14 @@ export default function Scan() {
   const lockRef = useRef(false)
   const autoRef = useRef(false)
 
-  // Which event this gate is working: the picker lists events that have accepted attendees.
+  // The list of people this scanner checked stays on the device and survives a refresh.
+  useEffect(() => {
+    try { localStorage.setItem(logKey, JSON.stringify(recent.slice(0, 100))) } catch { /* storage full or blocked */ }
+  }, [recent, logKey])
+  useEffect(() => {
+    if (scannerName.trim()) localStorage.setItem(nameKey, scannerName.trim())
+  }, [scannerName, nameKey])
+
   useEffect(() => {
     api<GateEvent[]>('/scan/events')
       .then(list => {
@@ -92,6 +105,10 @@ export default function Scan() {
     return () => clearInterval(id)
   }, [loadStats])
 
+  function remember(row: LogRow) {
+    setRecent(prev => [row, ...prev].slice(0, 100))
+  }
+
   async function send(payload: string) {
     if (lockRef.current) return
     const text = payload.trim()
@@ -100,10 +117,10 @@ export default function Scan() {
     setBusy(true); setErr(''); setDecisionNote('')
     try {
       const path = mode === 'gate' ? '/scan' : '/scan/meal'
-      const r = await api<ScanResult>(path, { body: { payload: text, eventId: eventId === '' ? null : eventId } })
+      const r = await api<ScanResult>(path, { body: { payload: text, eventId: eventId === '' ? null : eventId, scanner: scannerName.trim() || null } })
       setLastPayload(text)
       setResult(r)
-      setRecent(prev => [{ code: r.code || text, name: r.name, result: r.result, at: new Date().toISOString() }, ...prev].slice(0, 20))
+      remember({ code: r.code || text, name: r.name, result: r.result, at: new Date().toISOString(), mode })
       if (navigator.vibrate) navigator.vibrate(r.result === 'Ok' ? 80 : [60, 60, 60])
       loadStats().catch(() => {})
     } catch (e) {
@@ -120,7 +137,7 @@ export default function Scan() {
     setDecisionBusy(true); setErr('')
     try {
       const r = await api<ScanResult & { decision?: string }>('/scan/duplicate/decision', {
-        body: { payload: lastPayload, eventId: eventId === '' ? null : eventId, mode, accept },
+        body: { payload: lastPayload, eventId: eventId === '' ? null : eventId, mode, accept, scanner: scannerName.trim() || null },
       })
       setDecisionTone(accept ? 'ok' : 'bad')
       setDecisionNote(accept
@@ -129,7 +146,7 @@ export default function Scan() {
           : `${t('Second scan accepted and added to the sheet')} · ${clock(r.decidedAt)} · ${r.decidedBy || ''}`)
         : `${t('Second scan rejected')} · ${clock(r.decidedAt)} · ${r.decidedBy || ''}`)
       setResult({ ...result, result: accept ? 'Ok' : 'Duplicate', overridden: accept && mode === 'meal', mealAt: r.decidedAt, mealBy: r.decidedBy })
-      setRecent(prev => [{ code: r.code || lastPayload, name: r.name, result: accept ? 'Accepted' : 'Rejected', at: new Date().toISOString() }, ...prev].slice(0, 20))
+      remember({ code: r.code || lastPayload, name: r.name, result: accept ? 'Accepted' : 'Rejected', at: new Date().toISOString(), mode })
       loadStats().catch(() => {})
     } catch (e) {
       setErr(errorMessage(e))
@@ -200,23 +217,6 @@ export default function Scan() {
     startCamera()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Clear a plain verdict after a moment so the next ticket can be scanned at once.
-  // "Already took a meal" stays on screen: staff have to read the time and decide about an override.
-  useEffect(() => {
-    if (!result) return
-    const holds = mode === 'meal' && result.result === 'Duplicate'
-    if (holds) return
-    const id = setTimeout(() => {
-      setResult(null)
-      setDecisionNote('')
-      setManual('')
-      if (fileRef.current) fileRef.current.value = ''
-      const box = document.getElementById('mcode') as HTMLInputElement | null
-      if (box && !camera) box.focus()
-    }, 2400)
-    return () => clearTimeout(id)
-  }, [result, camera, mode])
-
   function switchMode(next: Mode) {
     if (next === mode) return
     setMode(next)
@@ -224,6 +224,14 @@ export default function Scan() {
     setDecisionNote('')
     setManual('')
     setErr('')
+  }
+
+  function nextTicket() {
+    setResult(null)
+    setDecisionNote('')
+    setManual('')
+    const box = document.getElementById('mcode') as HTMLInputElement | null
+    if (box && !camera) box.focus()
   }
 
   const tone = !result ? '' : result.result === 'Ok' ? 'ok' : result.result === 'Duplicate' ? 'warn' : 'bad'
@@ -260,7 +268,7 @@ export default function Scan() {
               <span className="gatecount bad"><b>{mealStats.rejected}</b> {t('Rejected')}</span>
             </>}
           <select value={eventId} onChange={e => setEventId(e.target.value === '' ? '' : Number(e.target.value))}
-            aria-label={t('Event')} style={{ maxWidth: 240 }}>
+            aria-label={t('Event')} style={{ maxWidth: 200 }}>
             {events.length === 0 && <option value="">{t('No active events')}</option>}
             {events.map(ev => <option key={ev.id} value={ev.id}>{ev.name}</option>)}
           </select>
@@ -274,6 +282,10 @@ export default function Scan() {
         <button role="tab" aria-selected={mode === 'meal'} className={`modetab ${mode === 'meal' ? 'on' : ''}`} onClick={() => switchMode('meal')}>
           <span className="icon">restaurant</span>{t('Lunch')}
         </button>
+        <label className="scannername">
+          <span>{t('Your name at this door')}</span>
+          <input value={scannerName} onChange={e => setScannerName(e.target.value)} placeholder={t('For example: Door 1 — Ahmed')} maxLength={40} dir="auto" />
+        </label>
       </div>
 
       <div className="scangrid">
@@ -337,7 +349,7 @@ export default function Scan() {
 
               {mode === 'gate' && result.result === 'Duplicate' && (
                 <p className="scanwhen">
-                  {t('Already used')} · {t('First scan')}: <b>{clock(result.firstScannedAt)}</b> · {result.firstScannedBy}
+                  {t('First scan')}: <b>{clock(result.firstScannedAt)}</b> · {result.firstScannedBy}
                 </p>
               )}
               {mode === 'gate' && result.result === 'Ok' && (
@@ -383,22 +395,26 @@ export default function Scan() {
                 <p className={decisionTone === 'ok' ? 'ok-msg' : 'bad-msg'} style={{ marginBottom: 0 }}>{decisionNote}</p>
               )}
 
-              {(result.result === 'Duplicate' || decisionNote)
-                ? <div className="row" style={{ marginTop: 12 }}>
-                  <button className="btn ghost sm" onClick={() => { setResult(null); setDecisionNote(''); setManual('') }}>{t('Next ticket')}</button>
-                </div>
-                : null}
+              <div className="row" style={{ marginTop: 12 }}>
+                <button className="btn ghost sm" onClick={nextTicket}>{t('Next ticket')}</button>
+              </div>
             </div>
           )}
 
-          <h3 style={{ marginBottom: 6 }}>{t('Recent Scans')}</h3>
+          <div className="row spread" style={{ marginBottom: 6 }}>
+            <h3 style={{ margin: 0 }}>{t('Recent Scans')}</h3>
+            {recent.length > 0 && (
+              <button className="btn ghost sm" onClick={() => setRecent([])}>{t('Clear list')}</button>
+            )}
+          </div>
+          <p className="muted" style={{ marginTop: 0, fontSize: 13 }}>{t('Saved on this device, so a refresh does not lose the list.')}</p>
           {recent.length === 0
-            ? <p className="muted" style={{ marginTop: 0 }}>{t('No scans on this device yet.')}</p>
+            ? <p className="muted">{t('No scans on this device yet.')}</p>
             : recent.map((r, i) => (
-              <div className="row spread" key={i} style={{ padding: '6px 0', borderTop: i ? '1px solid var(--line)' : 'none' }}>
-                <span dir="ltr" className="muted">{r.code}</span>
-                <span dir="auto">{r.name || '—'}</span>
-                <span className={`badge ${r.result === 'Ok' ? 'Accepted' : r.result === 'Duplicate' ? 'warn' : 'Rejected'}`}>{r.result}</span>
+              <div className="scanrow" key={`${r.at}-${i}`}>
+                <span dir="auto" className="scanrow-name">{r.name || '—'}</span>
+                <span className={`badge ${r.result === 'Ok' || r.result === 'Accepted' || r.result === 'Paid + meal' ? 'Accepted' : r.result === 'Duplicate' || r.result === 'NeedsPayment' ? 'warn' : 'Rejected'}`}>{r.result}</span>
+                <span className="muted" dir="ltr">{r.code}</span>
                 <span className="muted">{clock(r.at)}</span>
               </div>
             ))}

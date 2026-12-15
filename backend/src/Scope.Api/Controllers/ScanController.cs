@@ -16,24 +16,30 @@ public class ScanController : ControllerBase
     public const string GateMode = "Gate";
     public const string MealMode = "Meal";
 
-    public record ScanRequest(string? Payload, int? EventId);
+    public record ScanRequest(string? Payload, int? EventId, string? Scanner);
     public record ScannerDto(int Id, string Name, string Email);
     public record NewScannerDto(string Name, string Email, string Password);
     public record TicketInfoDto(string? TicketType, bool? Meal);
-    public record DecisionRequest(string? Payload, int? EventId, string? Mode, bool Accept);
+    public record DecisionRequest(string? Payload, int? EventId, string? Mode, bool Accept, string? Scanner);
 
-    /// The gate label and the meal flag: the admin's override when set, otherwise the package decides.
+    /// The gate label and the meal flag. A meal follows payment: whoever paid, or still has to pay,
+    /// has one; whoever took the free option has none. The admin's per-person override wins over both.
     static (string type, bool meal) Info(Registration r, Package? pkg)
     {
         var name = pkg?.Name ?? "";
-        var desc = pkg?.Description ?? "";
         var type = r.TicketType;
         if (string.IsNullOrWhiteSpace(type))
             type = name.Contains('A') ? "A" : name.Contains('B') ? "B" : name;
-        var meal = r.Meal ?? (desc.Contains("meal", StringComparison.OrdinalIgnoreCase)
-                              || desc.Contains("lunch", StringComparison.OrdinalIgnoreCase)
-                              || desc.Contains("غداء") || desc.Contains("أكل"));
+        var meal = r.Meal ?? r.PaymentStatus is PaymentStatus.Unpaid or PaymentStatus.Submitted
+            or PaymentStatus.Confirmed or PaymentStatus.CashAtDoor;
         return (type ?? "", meal);
+    }
+
+    /// A scanner can name this device (for example "Door 1"); that name is what the next scanner sees.
+    static string Label(string? device, string account)
+    {
+        var text = (device ?? "").Trim();
+        return text.Length == 0 ? account : text[..Math.Min(text.Length, 40)];
     }
 
     static ScanLog NewLog(string code, int? regId, string result, string mode, int? eventId, int scannerId, string scannerName) => new()
@@ -82,7 +88,7 @@ public class ScanController : ControllerBase
     public async Task<IActionResult> Scan(ScanRequest req, [FromServices] ScopeDb db, [FromServices] ITicketSigner signer)
     {
         var scannerId = User.UserId();
-        var scannerName = await ScannerNameAsync(db, scannerId);
+        var scannerName = Label(req.Scanner, await ScannerNameAsync(db, scannerId));
         var raw = (req.Payload ?? "").Trim();
         ScanLog Log(string code, int? regId, string result) => NewLog(code, regId, result, GateMode, req.EventId, scannerId, scannerName);
 
@@ -164,7 +170,7 @@ public class ScanController : ControllerBase
     public async Task<IActionResult> MealScan(ScanRequest req, [FromServices] ScopeDb db, [FromServices] ITicketSigner signer)
     {
         var scannerId = User.UserId();
-        var scannerName = await ScannerNameAsync(db, scannerId);
+        var scannerName = Label(req.Scanner, await ScannerNameAsync(db, scannerId));
         var raw = (req.Payload ?? "").Trim();
         ScanLog Log(string code, int? regId, string result) => NewLog(code, regId, result, MealMode, req.EventId, scannerId, scannerName);
 
@@ -249,85 +255,7 @@ public class ScanController : ControllerBase
         {
             result = "Ok", code, name = reg.Name, status = reg.Status.ToString(), ticketType = type, meal,
             packageName = pkg?.Name, mealAt = log.ScannedAt, mealBy = scannerName, eventName,
-        });
-    }
-
-    /// Admin override: hand the meal anyway when the ticket already took one (a lost or mixed-up ticket).
-    [HttpPost("api/scan/meal/override"), Authorize(Roles = "Admin")]
-    public async Task<IActionResult> MealOverride(ScanRequest req, [FromServices] ScopeDb db, [FromServices] ITicketSigner signer)
-    {
-        var scannerId = User.UserId();
-        var scannerName = await ScannerNameAsync(db, scannerId);
-        var raw = (req.Payload ?? "").Trim();
-        ScanLog Log(string code, int? regId, string result) => NewLog(code, regId, result, MealMode, req.EventId, scannerId, scannerName);
-
-        if (raw.Length == 0) return BadRequest(new { error = "Empty scan" });
-        if (!signer.TryRead(raw, out var code)) return BadRequest(new { error = "This is not a ticket for this event." });
-
-        var reg = await db.Registrations.Include(r => r.Event).FirstOrDefaultAsync(r => r.TicketCode == code);
-        if (reg is null) return NotFound(new { error = "This code is not registered." });
-        if (req.EventId is int wanted && wanted > 0 && reg.EventId != wanted)
-            return BadRequest(new { error = "This ticket is for another event." });
-        if (reg.Status != RegistrationStatus.Accepted)
-            return BadRequest(new { error = "This ticket is not accepted." });
-
-        var pkg = reg.PackageId is int pid ? await db.Packages.FirstOrDefaultAsync(p => p.Id == pid) : null;
-        var (type, meal) = Info(reg, pkg);
-        if (!meal) return BadRequest(new { error = "This ticket has no meal." });
-
-        var first = await db.ScanLogs
-            .Where(s => s.RegistrationId == reg.Id && s.Mode == MealMode && (s.Result == "Ok" || s.Result == "Override"))
-            .OrderBy(s => s.ScannedAt).FirstOrDefaultAsync();
-        if (first is null) return BadRequest(new { error = "This ticket has not taken a meal yet, so there is nothing to override." });
-
-        var log = Log(code, reg.Id, "Override");
-        db.ScanLogs.Add(log);
-        await db.SaveChangesAsync();
-        return Ok(new
-        {
-            result = "Ok", overridden = true, code, name = reg.Name, status = reg.Status.ToString(), ticketType = type, meal,
-            packageName = pkg?.Name, eventName = reg.Event?.Name,
-            firstMealAt = first.ScannedAt, firstMealBy = first.ScannerName,
-            mealAt = log.ScannedAt, mealBy = scannerName,
-        });
-    }
-
-    /// Admin decision on a repeated scan: accept it (it is added to the sheet) or reject it (the ticket was passed on).
-    [HttpPost("api/scan/duplicate/decision"), Authorize(Roles = "Admin")]
-    public async Task<IActionResult> DecideDuplicate(DecisionRequest req, [FromServices] ScopeDb db, [FromServices] ITicketSigner signer)
-    {
-        var scannerId = User.UserId();
-        var scannerName = await ScannerNameAsync(db, scannerId);
-        var mode = req.Mode == MealMode ? MealMode : GateMode;
-        var raw = (req.Payload ?? "").Trim();
-        if (raw.Length == 0) return BadRequest(new { error = "Empty scan" });
-        if (!signer.TryRead(raw, out var code)) return BadRequest(new { error = "This is not a ticket for this event." });
-
-        var reg = await db.Registrations.Include(r => r.Event).FirstOrDefaultAsync(r => r.TicketCode == code);
-        if (reg is null) return NotFound(new { error = "This code is not registered." });
-        if (req.EventId is int wanted && wanted > 0 && reg.EventId != wanted)
-            return BadRequest(new { error = "This ticket is for another event." });
-        if (reg.Status != RegistrationStatus.Accepted)
-            return BadRequest(new { error = "This ticket is not accepted." });
-
-        var pkg = reg.PackageId is int pid ? await db.Packages.FirstOrDefaultAsync(p => p.Id == pid) : null;
-        var (type, meal) = Info(reg, pkg);
-        if (mode == MealMode && !meal) return BadRequest(new { error = "This ticket has no meal." });
-
-        var first = await db.ScanLogs
-            .Where(s => s.RegistrationId == reg.Id && s.Mode == mode && (s.Result == "Ok" || s.Result == "Override" || s.Result == "RepeatAccepted"))
-            .OrderBy(s => s.ScannedAt).FirstOrDefaultAsync();
-        if (first is null) return BadRequest(new { error = "This ticket has not been scanned yet." });
-
-        var result = req.Accept ? (mode == MealMode ? "Override" : "RepeatAccepted") : "DuplicateRejected";
-        var log = NewLog(code, reg.Id, result, mode, req.EventId, scannerId, scannerName);
-        db.ScanLogs.Add(log);
-        await db.SaveChangesAsync();
-        return Ok(new
-        {
-            result = "Ok", decision = req.Accept ? "Accepted" : "Rejected", mode, code, name = reg.Name,
-            ticketType = type, meal, packageName = pkg?.Name, eventName = reg.Event?.Name,
-            firstScanAt = first.ScannedAt, firstScanBy = first.ScannerName, decidedAt = log.ScannedAt, decidedBy = scannerName,
+            amount = pkg?.Price ?? 0, paymentStatus = reg.PaymentStatus.ToString(),
         });
     }
 

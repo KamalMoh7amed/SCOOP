@@ -338,6 +338,10 @@ const AR: Record<string, string> = {
   'Ask an admin to accept or reject this second scan.': 'كلّم الأدمن يقبل أو يرفض السكان التاني ده.',
   'Second scan accepted and added to the sheet': 'تم قبول السكان التاني واتحسب في الشيت',
   'Second scan rejected': 'تم رفض السكان التاني',
+  'Your name at this door': 'اسمك على البوابة دي',
+  'Clear list': 'مسح القائمة',
+  'Saved on this device, so a refresh does not lose the list.': 'محفوظة على الجهاز، فالتحديث مش بيضيعها.',
+  'No food yet': 'لسه مخدش أكل',
 }
 
 type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (s: string) => string }
