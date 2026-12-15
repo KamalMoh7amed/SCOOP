@@ -33,10 +33,12 @@ interface GateEvent { id: number; name: string; startsAt?: string }
 interface GateStats { validated: number; repeats: number; rejected: number }
 interface MealStats { served: number; overrides: number; rejected: number }
 
+// Times on the gate screen are read at a glance in a right-to-left layout:
+// Latin digits in 24-hour form inside a bidi isolate, so "17:10" never scrambles.
 const clock = (iso?: string) => {
   if (!iso) return ''
   const d = new Date(iso.endsWith('Z') ? iso : iso + 'Z')
-  return d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })
+  return '\u2066' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) + '\u2069'
 }
 
 /** Gate and lunch counter: the camera opens by itself, the verdict shows clearly, then the scanner is ready again. */
