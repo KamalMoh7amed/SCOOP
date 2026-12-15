@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useT } from '../i18n'
 import { api, download } from '../api'
 import { errorMessage } from '../types'
+import SortableTable, { type Column } from './SortableTable'
 
 interface Row {
   id: number; name: string; email: string; ticketType: string; meal: boolean; packageName?: string; code?: string
@@ -13,8 +14,9 @@ interface Data { total: number; withMeal: number; taken: number; notTaken: numbe
 type Filter = 'all' | 'meal' | 'nomeal' | 'took' | 'not'
 
 const clock = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
+const stamp = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').getTime() : 0
 
-/** The lunch sheet: one readable block per attendee, with filter chips that combine with the search box. */
+/** The lunch sheet: a real sortable table, with filter chips and a search box. */
 export default function MealSheet() {
   const t = useT()
   const { id } = useParams()
@@ -53,6 +55,21 @@ export default function MealSheet() {
       return !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)
     })
   }, [all, q, only])
+
+  const columns: Column<Row>[] = [
+    { key: 'name', label: t('Name'), value: r => r.name, sticky: true },
+    { key: 'email', label: t('Email'), value: r => r.email },
+    { key: 'ticket', label: t('Ticket'), value: r => r.ticketType || '' },
+    { key: 'meal', label: t('Meal'), value: r => r.meal ? 1 : 0, render: r => r.meal ? <span className="badge Accepted">{t('Yes')}</span> : <span className="badge">{t('No')}</span> },
+    { key: 'food', label: t('Food at'), value: r => stamp(r.takenAt), render: r => r.taken ? clock(r.takenAt) : <span className="muted">—</span> },
+    { key: 'foodBy', label: t('Food by'), value: r => r.takenBy || '' },
+    {
+      key: 'status', label: t('Status'), value: r => r.overridden ? 2 : r.taken ? 1 : 0,
+      render: r => r.taken
+        ? <span className={`badge ${r.overridden ? 'warn' : 'Accepted'}`}>{r.overridden ? t('Override') : t('Took food')}</span>
+        : <span className="badge">{t('Not yet')}</span>,
+    },
+  ]
 
   if (err) return <div className="card"><div className="error">{err}</div></div>
   if (!data) return <p className="muted">{t('Loading…')}</p>
@@ -106,27 +123,9 @@ export default function MealSheet() {
             </button>
           ))}
         </div>
-        <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>
-          {rows.length} {t('shown')}
-        </p>
+        <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>{rows.length} {t('shown')}</p>
 
-        <div className="peoplelist">
-          {rows.map(r => (
-            <div className={`person ${r.taken ? 'in' : ''}`} key={r.id}>
-              <div className="person-head">
-                <strong dir="auto">{r.name}</strong>
-                <span className="muted" dir="ltr">{r.email}</span>
-              </div>
-              <div className="person-meta">
-                <span className="chip">{t('Ticket')} {r.ticketType || '—'}</span>
-                <span className={`chip ${r.meal ? 'ok' : 'ghost'}`}>{r.meal ? t('With a meal') : t('No meal')}</span>
-                {r.taken
-                  ? <span className="chip ok">{r.overridden ? t('Override') : t('Took food')} {clock(r.takenAt)} · {r.takenBy}</span>
-                  : r.meal ? <span className="chip ghost">{t('No food yet')}</span> : null}
-              </div>
-            </div>
-          ))}
-        </div>
+        <SortableTable rows={rows} columns={columns} rowKey={r => r.id} rowClass={r => r.taken ? 'in' : ''} />
         {rows.length === 0 && <p className="muted">{t('No one matches this filter.')}</p>}
       </div>
     </div>

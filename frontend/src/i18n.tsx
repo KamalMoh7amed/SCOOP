@@ -344,6 +344,10 @@ const AR: Record<string, string> = {
   'No food yet': 'لسه مخدش أكل',
   'accepted attendees': 'مقبول',
   'shown': 'ظاهر',
+  'Attended at': 'وقت الحضور',
+  'Gate by': 'سجّلها',
+  'Food at': 'وقت الأكل',
+  'Food by': 'سجّل الأكل',
 }
 
 type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (s: string) => string }

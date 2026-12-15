@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useT } from '../i18n'
 import { api, download } from '../api'
 import { errorMessage } from '../types'
+import SortableTable, { type Column } from './SortableTable'
 
 interface Row {
   id: number; name: string; email: string; ticketType: string; meal: boolean
@@ -19,34 +20,65 @@ interface Data {
   rows: Row[]
 }
 
-const clock = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
+type Filter = 'all' | 'in' | 'out' | 'meal' | 'nomeal'
 
-/** Who actually came: totals, then one readable block per person with everything about them in one place. */
+const clock = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
+const stamp = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').getTime() : 0
+
+/** Who actually came, as a real sortable table with filter chips and a search box. */
 export default function Attendance() {
   const t = useT()
   const { id } = useParams()
   const [data, setData] = useState<Data | null>(null)
   const [q, setQ] = useState('')
+  const [only, setOnly] = useState<Filter>('all')
   const [err, setErr] = useState('')
-  const [only, setOnly] = useState<'all' | 'in' | 'out'>('all')
 
   const load = useCallback(async () => {
     try { setData(await api<Data>(`/events/${id}/attendance`)) } catch (e) { setErr(errorMessage(e)) }
   }, [id])
   useEffect(() => { load() }, [load])
-  // Attendance has to follow the gate live: poll while the page is open and visible.
   useEffect(() => {
     const timer = setInterval(() => { if (document.visibilityState === 'visible') load() }, 5000)
     return () => clearInterval(timer)
   }, [load])
 
+  const all = data?.rows ?? []
+  const counts: Record<Filter, number> = {
+    all: all.length,
+    in: all.filter(r => r.present).length,
+    out: all.filter(r => !r.present).length,
+    meal: all.filter(r => r.meal).length,
+    nomeal: all.filter(r => !r.meal).length,
+  }
+
   const rows = useMemo(() => {
-    const all = data?.rows ?? []
     const needle = q.trim().toLowerCase()
-    return all.filter(r =>
-      (only === 'all' || (only === 'in' ? r.present : !r.present)) &&
-      (!needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)))
-  }, [data, q, only])
+    return all.filter(r => {
+      const passes = only === 'all' ? true
+        : only === 'in' ? r.present
+          : only === 'out' ? !r.present
+            : only === 'meal' ? r.meal
+              : !r.meal
+      if (!passes) return false
+      return !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)
+    })
+  }, [all, q, only])
+
+  const columns: Column<Row>[] = [
+    { key: 'name', label: t('Name'), value: r => r.name, sticky: true },
+    { key: 'email', label: t('Email'), value: r => r.email },
+    { key: 'ticket', label: t('Ticket'), value: r => r.ticketType || '' },
+    { key: 'meal', label: t('Meal'), value: r => r.meal ? 1 : 0, render: r => r.meal ? <span className="badge Accepted">{t('Yes')}</span> : <span className="badge">{t('No')}</span> },
+    { key: 'present', label: t('Attended at'), value: r => r.present ? 1 : 0, render: r => r.present ? clock(r.presentAt) : <span className="muted">—</span> },
+    { key: 'gateBy', label: t('Gate by'), value: r => r.presentBy || '' },
+    { key: 'food', label: t('Food at'), value: r => stamp(r.foodAt), render: r => r.foodTaken ? clock(r.foodAt) : <span className="muted">—</span> },
+    { key: 'foodBy', label: t('Food by'), value: r => r.foodBy || '' },
+    {
+      key: 'repeat', label: t('Second scan'), value: r => r.repeatAccepted ? stamp(r.repeatAt) : 0,
+      render: r => r.repeatAccepted ? <span className="badge warn">{clock(r.repeatAt)} · {r.repeatBy}</span> : <span className="muted">—</span>,
+    },
+  ]
 
   if (err) return <div className="card"><div className="error">{err}</div></div>
   if (!data) return <p className="muted">{t('Loading…')}</p>
@@ -58,6 +90,14 @@ export default function Attendance() {
       {sub && <div className="muted" style={{ fontSize: 13 }}>{sub}</div>}
     </div>
   )
+
+  const chips: { key: Filter; label: string }[] = [
+    { key: 'all', label: t('All') },
+    { key: 'in', label: t('Attended') },
+    { key: 'out', label: t('Not yet') },
+    { key: 'meal', label: t('With a meal') },
+    { key: 'nomeal', label: t('No meal') },
+  ]
 
   return (
     <div>
@@ -84,35 +124,18 @@ export default function Attendance() {
 
       <div className="card">
         <div className="row" style={{ gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-          <input dir="auto" placeholder={t('Search by name, email or code')} value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1 }} />
-          <span className="row" style={{ gap: 6 }}>
-            <button className={`btn sm ${only === 'all' ? '' : 'ghost'}`} onClick={() => setOnly('all')}>{t('All')}</button>
-            <button className={`btn sm ${only === 'in' ? '' : 'ghost'}`} onClick={() => setOnly('in')}>{t('Attended')}</button>
-            <button className={`btn sm ${only === 'out' ? '' : 'ghost'}`} onClick={() => setOnly('out')}>{t('Not yet')}</button>
-          </span>
+          <input dir="auto" placeholder={t('Search by name, email or code')} value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
         </div>
-
-        <div className="peoplelist">
-          {rows.map(r => (
-            <div className={`person ${r.present ? 'in' : ''}`} key={r.id}>
-              <div className="person-head">
-                <strong dir="auto">{r.name}</strong>
-                <span className="muted" dir="ltr">{r.email}</span>
-              </div>
-              <div className="person-meta">
-                <span className="chip">{t('Ticket')} {r.ticketType || '—'}</span>
-                <span className={`chip ${r.meal ? 'ok' : 'ghost'}`}>{r.meal ? t('With a meal') : t('No meal')}</span>
-                {r.present
-                  ? <span className="chip ok">{t('Attended')} {clock(r.presentAt)} · {r.presentBy}</span>
-                  : <span className="chip ghost">{t('Not yet')}</span>}
-                {r.foodTaken
-                  ? <span className="chip ok">{t('Took food')} {clock(r.foodAt)} · {r.foodBy}</span>
-                  : r.meal ? <span className="chip ghost">{t('No food yet')}</span> : null}
-                {r.repeatAccepted && <span className="chip warn">{t('Second scan')} {clock(r.repeatAt)} · {r.repeatBy}</span>}
-              </div>
-            </div>
+        <div className="filterchips">
+          {chips.map(c => (
+            <button key={c.key} className={`filterchip ${only === c.key ? 'on' : ''}`} onClick={() => setOnly(c.key)}>
+              {c.label}<b>{counts[c.key]}</b>
+            </button>
           ))}
         </div>
+        <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>{rows.length} {t('shown')}</p>
+
+        <SortableTable rows={rows} columns={columns} rowKey={r => r.id} rowClass={r => r.present ? 'in' : ''} />
         {rows.length === 0 && <p className="muted">{t('No one matches this filter.')}</p>}
       </div>
     </div>
