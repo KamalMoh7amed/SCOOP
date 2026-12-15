@@ -22,16 +22,15 @@ public class ScanController : ControllerBase
     public record TicketInfoDto(string? TicketType, bool? Meal);
     public record DecisionRequest(string? Payload, int? EventId, string? Mode, bool Accept, string? Scanner);
 
-    /// The gate label and the meal flag. A meal follows payment: whoever paid, or still has to pay,
-    /// has one; whoever took the free option has none. The admin's per-person override wins over both.
+    /// The gate label and the meal flag. A meal belongs only to a ticket whose payment is confirmed paid;
+    /// anyone who still has to pay gets one when the payment is confirmed. The admin's override wins.
     static (string type, bool meal) Info(Registration r, Package? pkg)
     {
         var name = pkg?.Name ?? "";
         var type = r.TicketType;
         if (string.IsNullOrWhiteSpace(type))
             type = name.Contains('A') ? "A" : name.Contains('B') ? "B" : name;
-        var meal = r.Meal ?? r.PaymentStatus is PaymentStatus.Unpaid or PaymentStatus.Submitted
-            or PaymentStatus.Confirmed or PaymentStatus.CashAtDoor;
+        var meal = r.Meal ?? r.PaymentStatus is PaymentStatus.Confirmed or PaymentStatus.CashAtDoor;
         return (type ?? "", meal);
     }
 
