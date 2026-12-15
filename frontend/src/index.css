@@ -220,3 +220,18 @@ html,body{overflow-x:hidden}
 .round{min-width:52px;height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:12px;font-weight:600;color:var(--ink);cursor:pointer;padding:0 12px}
 .round:hover{border-color:var(--gold)}
 .round.on{background:var(--gold);border-color:var(--gold);color:#fff}
+
+/* Gate / lunch mode switch, the three verdict states, and the meal override box. */
+.modetabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.modetab{display:inline-flex;align-items:center;gap:8px;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:15px;font-weight:700;color:var(--muted);cursor:pointer}
+.modetab .icon{font-size:20px}
+.modetab.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+.gatecount.warn{border-color:#d97706;color:#b45309}
+.statelegend{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.legend{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid}
+.legend.ok{color:#15803d;border-color:#16a34a;background:#f0fdf4}
+.legend.warn{color:#b45309;border-color:#d97706;background:#fffbeb}
+.legend.bad{color:#b91c1c;border-color:#dc2626;background:#fef2f2}
+.scanwhen{margin:10px 0 0;font-size:15px}
+.overridebox{margin-top:12px;padding:12px 14px;border-radius:12px;background:#fff7ed;border:1px dashed #d97706}
+.bad-msg{background:#fee2e2;color:#b91c1c;padding:10px 14px;border-radius:10px;margin:12px 0}

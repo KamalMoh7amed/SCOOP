@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { useT } from '../i18n'
 import { api, download } from '../api'
 import { errorMessage } from '../types'
@@ -7,10 +7,14 @@ import { errorMessage } from '../types'
 interface Row {
   id: number; name: string; email: string; ticketType: string; meal: boolean
   packageName?: string; code?: string; present: boolean; presentAt?: string; presentBy?: string
+  foodTaken: boolean; foodAt?: string; foodBy?: string; foodOverridden?: boolean
+  repeatAccepted?: boolean; repeatAt?: string; repeatBy?: string
 }
 interface Data {
   total: number; present: number; absent: number
   mealTotal: number; mealPresent: number; noMealTotal: number; noMealPresent: number
+  foodTotal: number; foodTaken: number; foodNotTaken: number
+  repeatsAccepted: number; repeatsRejected: number
   byType: { type: string; total: number; present: number }[]
   rows: Row[]
 }
@@ -60,6 +64,7 @@ export default function Attendance() {
       <div className="row spread">
         <h1 style={{ margin: 0 }}>{t('Attendance')}</h1>
         <span className="row" style={{ gap: 8 }}>
+          <Link className="btn ghost" to={`/admin/events/${id}/meals`}>{t('Lunch sheet')}</Link>
           <button className="btn ghost" onClick={load}>{t('Refresh')}</button>
           <button className="btn gold" onClick={() => download(`/events/${id}/attendance.csv`, `attendance-${id}.csv`).catch(e => setErr(errorMessage(e)))}>
             {t('Export')}
@@ -73,6 +78,10 @@ export default function Attendance() {
         {data.byType.map(b => <Stat key={b.type} label={`${t('Ticket')} ${b.type}`} value={b.present} sub={`${t('of')} ${b.total}`} />)}
         <Stat label={t('With a meal')} value={data.mealPresent} sub={`${t('of')} ${data.mealTotal}`} />
         <Stat label={t('No meal')} value={data.noMealPresent} sub={`${t('of')} ${data.noMealTotal}`} />
+        <Stat label={t('Took food')} value={data.foodTaken} sub={`${t('of')} ${data.foodTotal}`} tone="ok" />
+        <Stat label={t('Did not take food yet')} value={data.foodNotTaken} sub={`${t('of')} ${data.foodTotal}`} tone="bad" />
+        <Stat label={t('Second scans accepted')} value={data.repeatsAccepted} />
+        <Stat label={t('Second scans rejected')} value={data.repeatsRejected} />
       </div>
 
       <div className="card">
@@ -88,7 +97,7 @@ export default function Attendance() {
           <table>
             <thead>
               <tr>
-                <th>{t('Name')}</th><th>{t('Ticket')}</th><th>{t('Meal')}</th><th>{t('Status')}</th><th>{t('Time')}</th><th>{t('By')}</th>
+                <th>{t('Name')}</th><th>{t('Ticket')}</th><th>{t('Meal')}</th><th>{t('Status')}</th><th>{t('Time')}</th><th>{t('By')}</th><th>{t('Food')}</th>
               </tr>
             </thead>
             <tbody>
@@ -97,9 +106,17 @@ export default function Attendance() {
                   <td dir="auto"><strong>{r.name}</strong><div className="muted" dir="ltr" style={{ fontSize: 12 }}>{r.email}</div></td>
                   <td>{r.ticketType || '—'}</td>
                   <td>{r.meal ? t('Yes') : t('No')}</td>
-                  <td>{r.present ? <span className="badge Accepted">{t('Attended')}</span> : <span className="badge">{t('Not yet')}</span>}</td>
+                  <td>
+                    {r.present ? <span className="badge Accepted">{t('Attended')}</span> : <span className="badge">{t('Not yet')}</span>}
+                    {r.repeatAccepted && <div><span className="badge warn" title={r.repeatBy}>{t('Second scan')} · {clock(r.repeatAt)}</span></div>}
+                  </td>
                   <td>{clock(r.presentAt)}</td>
                   <td dir="auto">{r.presentBy || '—'}</td>
+                  <td>
+                    {r.foodTaken
+                      ? <span className="badge Accepted">{clock(r.foodAt)}</span>
+                      : <span className="muted">{r.meal ? t('Not yet') : '—'}</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

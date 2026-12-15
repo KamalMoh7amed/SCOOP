@@ -70,6 +70,12 @@ public static class DbSeeder
             "CREATE TABLE IF NOT EXISTS QuizEntryLogs (Id INTEGER NOT NULL CONSTRAINT PK_QuizEntryLogs PRIMARY KEY AUTOINCREMENT, QuizId INTEGER NOT NULL, Email TEXT NOT NULL, Outcome TEXT NOT NULL, Detail TEXT NULL, AttemptId INTEGER NULL, At TEXT NOT NULL)",
             "CREATE INDEX IF NOT EXISTS IX_QuizEntryLogs_QuizId ON QuizEntryLogs (QuizId)",
             "CREATE INDEX IF NOT EXISTS IX_Attempts_Token ON Attempts (Token)",
+            // Lunch counter: the same scan log now records gate scans and meal scans separately.
+            "ALTER TABLE ScanLogs ADD COLUMN Mode TEXT NOT NULL DEFAULT 'Gate'",
+            "ALTER TABLE ScanLogs ADD COLUMN Overridden INTEGER NOT NULL DEFAULT 0",
+            "CREATE INDEX IF NOT EXISTS IX_ScanLogs_Mode ON ScanLogs (Mode)",
+            // One meal per ticket, even when two phones scan the same ticket at the same moment.
+            "CREATE UNIQUE INDEX IF NOT EXISTS UX_ScanLogs_MealOnce ON ScanLogs (RegistrationId) WHERE Mode = 'Meal' AND Result = 'Ok'",
         })
         {
             try { db.Database.ExecuteSqlRaw(ddl); } catch (Microsoft.Data.Sqlite.SqliteException) { }

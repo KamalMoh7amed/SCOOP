@@ -21,6 +21,8 @@ const Quizzes = lazy(() => import('./admin/Quizzes'))
 const QuizResults = lazy(() => import('./admin/QuizResults'))
 const Scan = lazy(() => import('./pages/Scan'))
 const Attendance = lazy(() => import('./admin/Attendance'))
+const MealSheet = lazy(() => import('./admin/MealSheet'))
+const Scanners = lazy(() => import('./admin/Scanners'))
 // the public quiz door: a link or a printed QR brings a participant here
 const PublicQuiz = lazy(() => import('./pages/PublicQuiz'))
 const ProjectorQr = lazy(() => import('./admin/ProjectorQr'))
@@ -80,6 +82,8 @@ export default function App() {
           <Route path="/admin/events/:id" element={admin(<EventEditor />)} />
           <Route path="/admin/events/:id/registrations" element={admin(<Registrations />)} />
           <Route path="/admin/events/:id/attendance" element={admin(<Attendance />)} />
+          <Route path="/admin/events/:id/meals" element={admin(<MealSheet />)} />
+          <Route path="/admin/scanners" element={admin(<Scanners />)} />
           <Route path="/admin/events/:id/quizzes" element={admin(<Quizzes />)} />
           <Route path="/admin/events/:id/quizzes/:qid" element={admin(<QuizEditor />)} />
           <Route path="/admin/events/:id/quizzes/:qid/qr" element={admin(<ProjectorQr />)} />
