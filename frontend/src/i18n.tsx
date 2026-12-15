@@ -342,6 +342,7 @@ const AR: Record<string, string> = {
   'Clear list': 'مسح القائمة',
   'Saved on this device, so a refresh does not lose the list.': 'محفوظة على الجهاز، فالتحديث مش بيضيعها.',
   'No food yet': 'لسه مخدش أكل',
+  'accepted attendees': 'مقبول',
 }
 
 type Ctx = { lang: Lang; setLang: (l: Lang) => void; t: (s: string) => string }

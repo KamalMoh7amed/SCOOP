@@ -73,8 +73,8 @@ export default function Attendance() {
       </div>
 
       <div className="stats">
-        <Stat label={t('Attended')} value={data.present} sub={`${t('of')} ${data.total}`} tone="ok" />
-        <Stat label={t('Not yet')} value={data.absent} sub={`${t('of')} ${data.total}`} />
+        <Stat label={t('Attended')} value={data.present} sub={`${t('of')} ${data.total} ${t('accepted attendees')}`} tone="ok" />
+        <Stat label={t('Not yet')} value={data.absent} sub={`${t('of')} ${data.total} ${t('accepted attendees')}`} />
         {data.byType.map(b => <Stat key={b.type} label={`${t('Ticket')} ${b.type}`} value={b.present} sub={`${t('of')} ${b.total}`} />)}
         <Stat label={t('Took food')} value={data.foodTaken} sub={`${t('of')} ${data.foodTotal}`} tone="ok" />
         <Stat label={t('Did not take food yet')} value={data.foodNotTaken} sub={`${t('of')} ${data.foodTotal}`} tone="bad" />
