@@ -10,15 +10,17 @@ interface Row {
 }
 interface Data { total: number; withMeal: number; taken: number; notTaken: number; overrides: number; refused: number; noMeal: number; rows: Row[] }
 
+type Filter = 'all' | 'meal' | 'nomeal' | 'took' | 'not'
+
 const clock = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
 
-/** The lunch sheet: one readable block per attendee, with the food status on the same line. */
+/** The lunch sheet: one readable block per attendee, with filter chips that combine with the search box. */
 export default function MealSheet() {
   const t = useT()
   const { id } = useParams()
   const [data, setData] = useState<Data | null>(null)
   const [q, setQ] = useState('')
-  const [only, setOnly] = useState<'all' | 'took' | 'not'>('all')
+  const [only, setOnly] = useState<Filter>('all')
   const [err, setErr] = useState('')
 
   const load = useCallback(async () => {
@@ -30,13 +32,27 @@ export default function MealSheet() {
     return () => clearInterval(timer)
   }, [load])
 
+  const all = data?.rows ?? []
+  const counts: Record<Filter, number> = {
+    all: all.length,
+    meal: all.filter(r => r.meal).length,
+    nomeal: all.filter(r => !r.meal).length,
+    took: all.filter(r => r.taken).length,
+    not: all.filter(r => r.meal && !r.taken).length,
+  }
+
   const rows = useMemo(() => {
-    const all = data?.rows ?? []
     const needle = q.trim().toLowerCase()
-    return all.filter(r =>
-      (only === 'all' || (only === 'took' ? r.taken : !r.taken)) &&
-      (!needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)))
-  }, [data, q, only])
+    return all.filter(r => {
+      const passes = only === 'all' ? true
+        : only === 'meal' ? r.meal
+          : only === 'nomeal' ? !r.meal
+            : only === 'took' ? r.taken
+              : r.meal && !r.taken
+      if (!passes) return false
+      return !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)
+    })
+  }, [all, q, only])
 
   if (err) return <div className="card"><div className="error">{err}</div></div>
   if (!data) return <p className="muted">{t('Loading…')}</p>
@@ -48,6 +64,14 @@ export default function MealSheet() {
       {sub && <div className="muted" style={{ fontSize: 13 }}>{sub}</div>}
     </div>
   )
+
+  const chips: { key: Filter; label: string }[] = [
+    { key: 'all', label: t('All') },
+    { key: 'meal', label: t('With a meal') },
+    { key: 'nomeal', label: t('No meal') },
+    { key: 'took', label: t('Took food') },
+    { key: 'not', label: t('Did not take food yet') },
+  ]
 
   return (
     <div>
@@ -73,13 +97,18 @@ export default function MealSheet() {
 
       <div className="card">
         <div className="row" style={{ gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
-          <input dir="auto" placeholder={t('Search by name, email or code')} value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1 }} />
-          <span className="row" style={{ gap: 6 }}>
-            <button className={`btn sm ${only === 'all' ? '' : 'ghost'}`} onClick={() => setOnly('all')}>{t('All')}</button>
-            <button className={`btn sm ${only === 'took' ? '' : 'ghost'}`} onClick={() => setOnly('took')}>{t('Took food')}</button>
-            <button className={`btn sm ${only === 'not' ? '' : 'ghost'}`} onClick={() => setOnly('not')}>{t('Did not take food yet')}</button>
-          </span>
+          <input dir="auto" placeholder={t('Search by name, email or code')} value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
         </div>
+        <div className="filterchips">
+          {chips.map(c => (
+            <button key={c.key} className={`filterchip ${only === c.key ? 'on' : ''}`} onClick={() => setOnly(c.key)}>
+              {c.label}<b>{counts[c.key]}</b>
+            </button>
+          ))}
+        </div>
+        <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>
+          {rows.length} {t('shown')}
+        </p>
 
         <div className="peoplelist">
           {rows.map(r => (
