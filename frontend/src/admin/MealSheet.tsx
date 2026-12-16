@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useT } from '../i18n'
-import { api, download } from '../api'
+import { api } from '../api'
+import { downloadCsv } from '../csv'
 import { errorMessage } from '../types'
 import SortableTable, { type Column } from './SortableTable'
 
@@ -23,6 +24,7 @@ export default function MealSheet() {
   const [data, setData] = useState<Data | null>(null)
   const [q, setQ] = useState('')
   const [only, setOnly] = useState<Filter>('all')
+  const [exportKind, setExportKind] = useState<Filter>('all')
   const [err, setErr] = useState('')
 
   const load = useCallback(async () => {
@@ -55,6 +57,26 @@ export default function MealSheet() {
       return !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)
     })
   }, [all, q, only])
+
+  function exportCsv() {
+    const pick: Record<Filter, (r: Row) => boolean> = {
+      all: () => true,
+      meal: r => r.meal,
+      nomeal: r => !r.meal,
+      took: r => r.taken,
+      not: r => r.meal && !r.taken,
+    }
+    const list = all.filter(pick[exportKind])
+    downloadCsv(
+      `lunch-${exportKind}-${new Date().toISOString().slice(0, 10)}.csv`,
+      [t('Name'), t('Email'), t('Ticket'), t('Meal'), t('Food at'), t('Food by'), t('Status'), 'Code'],
+      list.map(r => [
+        r.name, r.email, r.ticketType || '', r.meal ? 'Yes' : 'No',
+        r.taken ? new Date(r.takenAt || '').toISOString() : '', r.takenBy || '',
+        r.taken ? (r.overridden ? 'Override' : 'Took food') : 'Not yet', r.code || '',
+      ]),
+    )
+  }
 
   const columns: Column<Row>[] = [
     { key: 'name', label: t('Name'), value: r => r.name, sticky: true },
@@ -94,12 +116,17 @@ export default function MealSheet() {
     <div>
       <div className="row spread">
         <h1 style={{ margin: 0 }}>{t('Lunch sheet')}</h1>
-        <span className="row" style={{ gap: 8 }}>
+        <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
           <Link className="btn ghost" to={`/admin/events/${id}/attendance`}>{t('Attendance')}</Link>
           <button className="btn ghost" onClick={load}>{t('Refresh')}</button>
-          <button className="btn gold" onClick={() => download(`/events/${id}/meals.csv`, `meals-${id}.csv`).catch(e => setErr(errorMessage(e)))}>
-            {t('Export')}
-          </button>
+          <select value={exportKind} onChange={e => setExportKind(e.target.value as Filter)} aria-label={t('Export')} style={{ maxWidth: 200 }}>
+            <option value="all">{t('Export')}: {t('All')}</option>
+            <option value="meal">{t('With a meal')}</option>
+            <option value="nomeal">{t('No meal')}</option>
+            <option value="took">{t('Took food')}</option>
+            <option value="not">{t('Did not take food')}</option>
+          </select>
+          <button className="btn gold" onClick={exportCsv}>{t('Export')}</button>
         </span>
       </div>
 

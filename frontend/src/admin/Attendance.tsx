@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useT } from '../i18n'
-import { api, download } from '../api'
+import { api } from '../api'
+import { downloadCsv } from '../csv'
 import { errorMessage } from '../types'
 import SortableTable, { type Column } from './SortableTable'
 
@@ -32,6 +33,7 @@ export default function Attendance() {
   const [data, setData] = useState<Data | null>(null)
   const [q, setQ] = useState('')
   const [only, setOnly] = useState<Filter>('all')
+  const [exportKind, setExportKind] = useState<'all' | 'in' | 'out' | 'food' | 'nofood'>('all')
   const [err, setErr] = useState('')
 
   const load = useCallback(async () => {
@@ -64,6 +66,27 @@ export default function Attendance() {
       return !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)
     })
   }, [all, q, only])
+
+  function exportCsv() {
+    const pick: Record<typeof exportKind, (r: Row) => boolean> = {
+      all: () => true,
+      in: r => r.present,
+      out: r => !r.present,
+      food: r => r.foodTaken,
+      nofood: r => r.meal && !r.foodTaken,
+    }
+    const list = all.filter(pick[exportKind])
+    downloadCsv(
+      `attendance-${exportKind}-${new Date().toISOString().slice(0, 10)}.csv`,
+      [t('Name'), t('Email'), t('Ticket'), t('Meal'), t('Attended at'), t('Gate by'), t('Food at'), t('Food by'), t('Second scan'), 'Code'],
+      list.map(r => [
+        r.name, r.email, r.ticketType || '', r.meal ? 'Yes' : 'No',
+        r.present ? new Date(r.presentAt || '').toISOString() : '', r.presentBy || '',
+        r.foodTaken ? new Date(r.foodAt || '').toISOString() : '', r.foodBy || '',
+        r.repeatAccepted ? new Date(r.repeatAt || '').toISOString() : '', r.code || '',
+      ]),
+    )
+  }
 
   const columns: Column<Row>[] = [
     { key: 'name', label: t('Name'), value: r => r.name, sticky: true },
@@ -103,12 +126,17 @@ export default function Attendance() {
     <div>
       <div className="row spread">
         <h1 style={{ margin: 0 }}>{t('Attendance')}</h1>
-        <span className="row" style={{ gap: 8 }}>
+        <span className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
           <Link className="btn ghost" to={`/admin/events/${id}/meals`}>{t('Lunch sheet')}</Link>
           <button className="btn ghost" onClick={load}>{t('Refresh')}</button>
-          <button className="btn gold" onClick={() => download(`/events/${id}/attendance.csv`, `attendance-${id}.csv`).catch(e => setErr(errorMessage(e)))}>
-            {t('Export')}
-          </button>
+          <select value={exportKind} onChange={e => setExportKind(e.target.value as typeof exportKind)} aria-label={t('Export')} style={{ maxWidth: 200 }}>
+            <option value="all">{t('Export')}: {t('All')}</option>
+            <option value="in">{t('Attended')}</option>
+            <option value="out">{t('Not attended')}</option>
+            <option value="food">{t('Took food')}</option>
+            <option value="nofood">{t('Did not take food')}</option>
+          </select>
+          <button className="btn gold" onClick={exportCsv}>{t('Export')}</button>
         </span>
       </div>
 
