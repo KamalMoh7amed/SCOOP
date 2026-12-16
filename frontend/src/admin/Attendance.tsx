@@ -21,7 +21,7 @@ interface Data {
   rows: Row[]
 }
 
-type Filter = 'all' | 'in' | 'out' | 'meal' | 'nomeal'
+type Filter = 'all' | 'in' | 'out' | 'meal' | 'nomeal' | 'inmeal'
 
 const clock = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
 const stamp = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').getTime() : 0
@@ -33,7 +33,7 @@ export default function Attendance() {
   const [data, setData] = useState<Data | null>(null)
   const [q, setQ] = useState('')
   const [only, setOnly] = useState<Filter>('all')
-  const [exportKind, setExportKind] = useState<'all' | 'in' | 'out' | 'food' | 'nofood'>('all')
+  const [exportKind, setExportKind] = useState<'all' | 'in' | 'out' | 'food' | 'nofood' | 'inmeal'>('all')
   const [err, setErr] = useState('')
 
   const load = useCallback(async () => {
@@ -52,6 +52,7 @@ export default function Attendance() {
     out: all.filter(r => !r.present).length,
     meal: all.filter(r => r.meal).length,
     nomeal: all.filter(r => !r.meal).length,
+    inmeal: all.filter(r => r.present && r.meal).length,
   }
 
   const rows = useMemo(() => {
@@ -61,7 +62,8 @@ export default function Attendance() {
         : only === 'in' ? r.present
           : only === 'out' ? !r.present
             : only === 'meal' ? r.meal
-              : !r.meal
+              : only === 'inmeal' ? r.present && r.meal
+                : !r.meal
       if (!passes) return false
       return !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)
     })
@@ -72,6 +74,7 @@ export default function Attendance() {
       all: () => true,
       in: r => r.present,
       out: r => !r.present,
+      inmeal: r => r.present && r.meal,
       food: r => r.foodTaken,
       nofood: r => r.meal && !r.foodTaken,
     }
@@ -119,6 +122,7 @@ export default function Attendance() {
     { key: 'in', label: t('Attended') },
     { key: 'out', label: t('Not yet') },
     { key: 'meal', label: t('With a meal') },
+    { key: 'inmeal', label: t('Attended + meal') },
     { key: 'nomeal', label: t('No meal') },
   ]
 
@@ -133,6 +137,7 @@ export default function Attendance() {
             <option value="all">{t('Export')}: {t('All')}</option>
             <option value="in">{t('Attended')}</option>
             <option value="out">{t('Not attended')}</option>
+            <option value="inmeal">{t('Attended + meal')}</option>
             <option value="food">{t('Took food')}</option>
             <option value="nofood">{t('Did not take food')}</option>
           </select>

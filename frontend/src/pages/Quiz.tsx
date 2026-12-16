@@ -27,7 +27,16 @@ export default function Quiz() {
   // anti-cheat: count every time the user leaves fullscreen / tab / window while quiz is running
   useEffect(() => {
     const running = () => started.current && st && !st.finished && !st.exited
-    const report = () => { if (running()) api(`/quizzes/${id}/exit`, { method: 'POST' }).catch(() => {}) }
+    // keepalive: the request must survive the tab going to the background, otherwise nothing is recorded
+    const report = () => {
+      if (!running()) return
+      const auth = getAuth()
+      try {
+        fetch(`${getApiBase()}/api/quizzes/${id}/exit`, {
+          method: 'POST', keepalive: true, headers: auth ? { Authorization: `Bearer ${auth.token}` } : {},
+        }).catch(() => {})
+      } catch { /* the browser is backgrounded */ }
+    }
     const onFs = () => { const inFs = !!document.fullscreenElement; setFsOk(inFs); if (!inFs) report() }
     const onVis = () => { if (document.hidden) report() }
     const block = (e: Event) => { if (running()) e.preventDefault() }

@@ -9,10 +9,11 @@ import SortableTable, { type Column } from './SortableTable'
 interface Row {
   id: number; name: string; email: string; ticketType: string; meal: boolean; packageName?: string; code?: string
   taken: boolean; takenAt?: string; takenBy?: string; overridden?: boolean
+  present?: boolean; presentAt?: string
 }
-interface Data { total: number; withMeal: number; taken: number; notTaken: number; overrides: number; refused: number; noMeal: number; rows: Row[] }
+interface Data { total: number; withMeal: number; attendedWithMeal: number; taken: number; notTaken: number; overrides: number; refused: number; noMeal: number; rows: Row[] }
 
-type Filter = 'all' | 'meal' | 'nomeal' | 'took' | 'not'
+type Filter = 'all' | 'meal' | 'nomeal' | 'took' | 'not' | 'inmeal'
 
 const clock = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }) : ''
 const stamp = (iso?: string) => iso ? new Date(iso.endsWith('Z') ? iso : iso + 'Z').getTime() : 0
@@ -26,6 +27,8 @@ export default function MealSheet() {
   const [only, setOnly] = useState<Filter>('all')
   const [exportKind, setExportKind] = useState<Filter>('all')
   const [err, setErr] = useState('')
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     try { setData(await api<Data>(`/events/${id}/meals`)) } catch (e) { setErr(errorMessage(e)) }
@@ -43,6 +46,7 @@ export default function MealSheet() {
     nomeal: all.filter(r => !r.meal).length,
     took: all.filter(r => r.taken).length,
     not: all.filter(r => r.meal && !r.taken).length,
+    inmeal: all.filter(r => r.meal && r.present).length,
   }
 
   const rows = useMemo(() => {
@@ -52,7 +56,8 @@ export default function MealSheet() {
         : only === 'meal' ? r.meal
           : only === 'nomeal' ? !r.meal
             : only === 'took' ? r.taken
-              : r.meal && !r.taken
+              : only === 'inmeal' ? r.meal && r.present
+                : r.meal && !r.taken
       if (!passes) return false
       return !needle || r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle) || (r.code || '').toLowerCase().includes(needle)
     })
@@ -64,6 +69,7 @@ export default function MealSheet() {
       meal: r => r.meal,
       nomeal: r => !r.meal,
       took: r => r.taken,
+      inmeal: r => r.meal && !!r.present,
       not: r => r.meal && !r.taken,
     }
     const list = all.filter(pick[exportKind])
@@ -76,6 +82,18 @@ export default function MealSheet() {
         r.taken ? (r.overridden ? 'Override' : 'Took food') : 'Not yet', r.code || '',
       ]),
     )
+  }
+
+  // One tap when the lunch queue was scanned in gate mode: records the meal for everyone who entered and has a meal.
+  async function recordAttended() {
+    const expected = Math.max(0, data!.attendedWithMeal - data!.taken)
+    if (!window.confirm(`${t('Record the meal for')} ${expected} ${t('people who attended and have a meal?')}`)) return
+    setBusy(true); setErr(''); setNote('')
+    try {
+      const r = await api<{ recorded: number }>(`/events/${id}/meals/record-attended`, { method: 'POST' })
+      setNote(`${t('Meals recorded')}: ${r.recorded}`)
+      await load()
+    } catch (e) { setErr(errorMessage(e)) } finally { setBusy(false) }
   }
 
   const columns: Column<Row>[] = [
@@ -107,6 +125,7 @@ export default function MealSheet() {
   const chips: { key: Filter; label: string }[] = [
     { key: 'all', label: t('All') },
     { key: 'meal', label: t('With a meal') },
+    { key: 'inmeal', label: t('Attended + meal') },
     { key: 'nomeal', label: t('No meal') },
     { key: 'took', label: t('Took food') },
     { key: 'not', label: t('Did not take food yet') },
@@ -122,11 +141,13 @@ export default function MealSheet() {
           <select value={exportKind} onChange={e => setExportKind(e.target.value as Filter)} aria-label={t('Export')} style={{ maxWidth: 200 }}>
             <option value="all">{t('Export')}: {t('All')}</option>
             <option value="meal">{t('With a meal')}</option>
+            <option value="inmeal">{t('Attended + meal')}</option>
             <option value="nomeal">{t('No meal')}</option>
             <option value="took">{t('Took food')}</option>
             <option value="not">{t('Did not take food')}</option>
           </select>
           <button className="btn gold" onClick={exportCsv}>{t('Export')}</button>
+          <button className="btn" disabled={busy} onClick={recordAttended}>{busy ? t('Saving…') : t('Record meals for attendees')}</button>
         </span>
       </div>
 
@@ -151,6 +172,7 @@ export default function MealSheet() {
           ))}
         </div>
         <p className="muted" style={{ margin: '0 0 10px', fontSize: 13 }}>{rows.length} {t('shown')}</p>
+        {note && <p className="ok-msg">{note}</p>}
 
         <SortableTable rows={rows} columns={columns} rowKey={r => r.id} rowClass={r => r.taken ? 'in' : ''} />
         {rows.length === 0 && <p className="muted">{t('No one matches this filter.')}</p>}

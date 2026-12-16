@@ -320,6 +320,10 @@ public class ScanController : ControllerBase
         var overridden = mealScans.Where(s => s.Result == "Override").Select(s => s.RegistrationId!.Value).ToHashSet();
         var overrides = overridden.Count;
         var refused = await db.ScanLogs.AsNoTracking().CountAsync(s => s.Mode == MealMode && s.Result == "DuplicateRejected");
+        var gateScans = await db.ScanLogs.AsNoTracking()
+            .Where(s => s.Mode == GateMode && s.Result == "Ok" && s.RegistrationId != null)
+            .OrderBy(s => s.ScannedAt).ToListAsync();
+        var entered = gateScans.GroupBy(s => s.RegistrationId!.Value).ToDictionary(g => g.Key, g => g.First());
 
         var attendees = regs.Where(r => r.Status == RegistrationStatus.Accepted).ToList();
         var rows = attendees.Select(r =>
@@ -332,6 +336,7 @@ public class ScanController : ControllerBase
                 id = r.Id, name = r.Name, email = r.Email, ticketType = type, meal, packageName = pkg?.Name, code = r.TicketCode,
                 taken = scan is not null, takenAt = scan?.ScannedAt, takenBy = scan?.ScannerName,
                 overridden = overridden.Contains(r.Id),
+                present = entered.ContainsKey(r.Id), presentAt = entered.TryGetValue(r.Id, out var gate) ? gate.ScannedAt : (DateTime?)null,
             };
         }).OrderBy(x => x.name).ToList();
 
@@ -339,6 +344,7 @@ public class ScanController : ControllerBase
         return Ok(new
         {
             total = rows.Count,
+            attendedWithMeal = rows.Count(r => r.meal && r.present),
             withMeal = withMeal.Count,
             taken = withMeal.Count(r => r.taken),
             notTaken = withMeal.Count(r => !r.taken),
@@ -347,6 +353,36 @@ public class ScanController : ControllerBase
             noMeal = rows.Count(r => !r.meal),
             rows,
         });
+    }
+
+    /// One-tap correction for a lunch queue that was scanned in gate mode: records the meal for every
+    /// accepted attendee who has a meal and whose ticket entered the gate but has no meal yet.
+    [HttpPost("api/events/{eventId:int}/meals/record-attended"), Authorize(Roles = "Admin")]
+    public async Task<IActionResult> RecordAttendedMeals(int eventId, [FromServices] ScopeDb db)
+    {
+        var scannerId = User.UserId();
+        var scannerName = Label(null, await ScannerNameAsync(db, scannerId));
+        var regs = await db.Registrations.AsNoTracking().Where(r => r.EventId == eventId && r.Status == RegistrationStatus.Accepted).ToListAsync();
+        var pkgs = await db.Packages.AsNoTracking().Where(p => p.EventId == eventId).ToListAsync();
+        var entered = (await db.ScanLogs.AsNoTracking()
+            .Where(s => s.Mode == GateMode && s.Result == "Ok" && s.RegistrationId != null)
+            .Select(s => s.RegistrationId!.Value).Distinct().ToListAsync()).ToHashSet();
+        var alreadyAte = (await db.ScanLogs.AsNoTracking()
+            .Where(s => s.Mode == MealMode && s.RegistrationId != null && (s.Result == "Ok" || s.Result == "Override"))
+            .Select(s => s.RegistrationId!.Value).Distinct().ToListAsync()).ToHashSet();
+
+        var now = DateTime.UtcNow;
+        var added = 0;
+        foreach (var r in regs)
+        {
+            var pkg = pkgs.FirstOrDefault(p => p.Id == r.PackageId);
+            var (_, meal) = Info(r, pkg);
+            if (!meal || !entered.Contains(r.Id) || alreadyAte.Contains(r.Id)) continue;
+            db.ScanLogs.Add(NewLog(r.TicketCode ?? "", r.Id, "Ok", MealMode, eventId, scannerId, scannerName + " (attended + meal)"));
+            added++;
+        }
+        if (added > 0) await db.SaveChangesAsync();
+        return Ok(new { recorded = added });
     }
 
     [HttpGet("api/events/{eventId:int}/meals.csv"), Authorize(Roles = "Admin")]

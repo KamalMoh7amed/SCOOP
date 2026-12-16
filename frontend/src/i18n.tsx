@@ -349,6 +349,12 @@ const AR: Record<string, string> = {
   'Food at': 'وقت الأكل',
   'Food by': 'سجّل الأكل',
   'Not attended': 'لم يحضر',
+  'Attended + meal': 'حضر ومعاه وجبة',
+  'Record the lunch instead': 'سجّل الغداء بدل كده',
+  'Record meals for attendees': 'تسجيل وجبات الحاضرين',
+  'Record the meal for': 'تسجيل الوجبة لـ',
+  'people who attended and have a meal?': 'شخص حضروا ومعاهم وجبة؟',
+  'Meals recorded': 'وجبات اتسجلت',
   'Did not take food': 'لم يأكل',
 }
 

@@ -48,7 +48,7 @@ export default function Scan() {
   const who = auth?.email || 'scanner'
   const logKey = `scope.scan.log.${who}`
   const nameKey = 'scope.scan.name'
-  const [mode, setMode] = useState<Mode>('gate')
+  const [mode, setMode] = useState<Mode>(() => (localStorage.getItem('scope.scan.mode') as Mode) || 'gate')
   const [result, setResult] = useState<ScanResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -81,6 +81,7 @@ export default function Scan() {
   useEffect(() => {
     if (scannerName.trim()) localStorage.setItem(nameKey, scannerName.trim())
   }, [scannerName, nameKey])
+  useEffect(() => { localStorage.setItem('scope.scan.mode', mode) }, [mode])
 
   useEffect(() => {
     api<GateEvent[]>('/scan/events')
@@ -109,18 +110,19 @@ export default function Scan() {
     setRecent(prev => [row, ...prev].slice(0, 100))
   }
 
-  async function send(payload: string) {
+  async function send(payload: string, asMode?: Mode) {
     if (lockRef.current) return
     const text = payload.trim()
     if (!text) return
     lockRef.current = true
     setBusy(true); setErr(''); setDecisionNote('')
     try {
-      const path = mode === 'gate' ? '/scan' : '/scan/meal'
+      const m = asMode ?? mode
+      const path = m === 'gate' ? '/scan' : '/scan/meal'
       const r = await api<ScanResult>(path, { body: { payload: text, eventId: eventId === '' ? null : eventId, scanner: scannerName.trim() || null } })
       setLastPayload(text)
       setResult(r)
-      remember({ code: r.code || text, name: r.name, result: r.result, at: new Date().toISOString(), mode })
+      remember({ code: r.code || text, name: r.name, result: r.result, at: new Date().toISOString(), mode: m })
       if (navigator.vibrate) navigator.vibrate(r.result === 'Ok' ? 80 : [60, 60, 60])
       loadStats().catch(() => {})
     } catch (e) {
@@ -385,6 +387,11 @@ export default function Scan() {
                         <button className="btn bad" disabled={decisionBusy} onClick={() => decide(false)}>
                           {t('Reject — passed to someone else')}
                         </button>
+                        {mode === 'gate' && result.meal && (
+                          <button className="btn gold" disabled={busy} onClick={() => { setMode('meal'); send(lastPayload, 'meal') }}>
+                            {t('Record the lunch instead')}
+                          </button>
+                        )}
                       </div>
                     </>
                     : <p className="muted" style={{ margin: 0 }}>{t('Ask an admin to accept or reject this second scan.')}</p>}
