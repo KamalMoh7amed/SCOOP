@@ -5,32 +5,21 @@ namespace Scope.Domain.Services;
 /// <summary>Server-authoritative quiz progression. Pure logic, easy to unit test.</summary>
 public static class QuizEngine
 {
-    const int GraceSeconds = 2;
-
-    /// Marks every expired question as unanswered (wrong) and advances. Returns true if state changed.
+    /// Finishes the attempt once every question has been answered. Nothing is timed: a question waits
+    /// for the attendee, so no answer is ever filled in for them and nothing advances on a clock.
     public static bool Advance(QuizAttempt a, IReadOnlyList<Question> questions, DateTime now)
     {
-        var changed = false;
-        while (a.FinishedAt is null && a.CurrentIndex < questions.Count)
-        {
-            var q = questions[a.CurrentIndex];
-            if (now <= a.QuestionStartedAt.AddSeconds(q.Seconds + GraceSeconds)) break;
-            a.Answers.Add(new AttemptAnswer { QuestionId = q.Id, SelectedIndex = null, IsCorrect = false });
-            a.CurrentIndex++;
-            a.QuestionStartedAt = a.QuestionStartedAt.AddSeconds(q.Seconds + GraceSeconds);
-            changed = true;
-        }
         if (a.FinishedAt is null && a.CurrentIndex >= questions.Count)
         {
-            a.FinishedAt = now; changed = true;
+            a.FinishedAt = now;
+            return true;
         }
-        return changed;
+        return false;
     }
 
-    /// Returns false if the answer is late or for the wrong question.
+    /// Records the answer to the current question and moves on. Returns false for a finished attempt or a stale question.
     public static bool Answer(QuizAttempt a, IReadOnlyList<Question> questions, int questionId, int? selected, DateTime now)
     {
-        Advance(a, questions, now);
         if (a.FinishedAt is not null || a.CurrentIndex >= questions.Count) return false;
         var q = questions[a.CurrentIndex];
         if (q.Id != questionId) return false;

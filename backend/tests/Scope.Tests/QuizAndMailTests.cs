@@ -22,22 +22,24 @@ public class QuizEngineMoreTests
         Enumerable.Range(1, n).Select(i => new Question { Id = i, Order = i - 1, CorrectIndex = 0, Seconds = secs }).ToList();
 
     [Fact]
-    public void AbsentUserGetsAllQuestionsMarkedUnanswered()
+    public void NothingIsAnsweredForAnAbsentAttendee()
     {
         var t = DateTime.UtcNow; var a = new QuizAttempt { QuestionStartedAt = t };
-        QuizEngine.Advance(a, Qs(3), t.AddMinutes(10));
-        Assert.NotNull(a.FinishedAt);
-        Assert.Equal(3, a.Answers.Count);
-        Assert.All(a.Answers, x => { Assert.Null(x.SelectedIndex); Assert.False(x.IsCorrect); });
+        Assert.False(QuizEngine.Advance(a, Qs(3), t.AddMinutes(10)));
+        Assert.Null(a.FinishedAt);
+        Assert.Empty(a.Answers);
+        Assert.Equal(0, a.CurrentIndex);
         Assert.Equal(0, a.Score);
     }
 
     [Fact]
-    public void ExpiryCascadesOnlyOverElapsedQuestions()
+    public void TimePassingNeverMovesTheAttempt()
     {
         var t = DateTime.UtcNow; var a = new QuizAttempt { QuestionStartedAt = t };
-        QuizEngine.Advance(a, Qs(3), t.AddSeconds(25)); // q1 ends at 12s, q2 at 24s, q3 still running
-        Assert.Equal(2, a.CurrentIndex);
+        QuizEngine.Advance(a, Qs(3), t.AddSeconds(25));
+        QuizEngine.Advance(a, Qs(3), t.AddHours(2));
+        Assert.Equal(0, a.CurrentIndex);
+        Assert.Empty(a.Answers);
         Assert.Null(a.FinishedAt);
     }
 
@@ -66,8 +68,8 @@ public class QuizEngineMoreTests
         var qs = Qs(4);
         QuizEngine.Answer(a, qs, 1, 0, t.AddSeconds(1));   // correct
         QuizEngine.Answer(a, qs, 2, 1, t.AddSeconds(2));   // wrong
-        QuizEngine.Advance(a, qs, t.AddSeconds(2 + 13));   // q3 unanswered, q4 starts
-        QuizEngine.Answer(a, qs, 4, 0, t.AddSeconds(2 + 14)); // correct
+        QuizEngine.Answer(a, qs, 3, 1, t.AddSeconds(3));   // wrong
+        QuizEngine.Answer(a, qs, 4, 0, t.AddSeconds(4));   // correct
         Assert.Equal(2, a.Score);
         Assert.Equal(4, a.Answers.Count);
         Assert.NotNull(a.FinishedAt);
@@ -115,7 +117,7 @@ public class QuizAndMailTests(Factory f) : IClassFixture<Factory>
         Assert.Equal(HttpStatusCode.NotFound, (await user.GetAsync($"/api/quizzes/{qid}/state")).StatusCode);
         var st = await J(await user.PostAsync($"/api/quizzes/{qid}/start", null));
         Assert.Equal(0, st.GetProperty("index").GetInt32());
-        Assert.InRange(st.GetProperty("secondsLeft").GetInt32(), 28, 30);
+        Assert.Equal(0, st.GetProperty("secondsLeft").GetInt32()); // nothing is timed any more
 
         var q1 = st.GetProperty("question").GetProperty("id").GetInt32();
         Assert.Equal(HttpStatusCode.BadRequest, (await user.PostAsJsonAsync($"/api/quizzes/{qid}/answer", new { questionId = q1, selectedIndex = 9 })).StatusCode);

@@ -20,22 +20,23 @@ public class QuizEngineTests
     }
 
     [Fact]
-    public void UnansweredQuestionCountsWrongAndAdvances()
+    public void QuestionWaitsNoMatterHowLongTheAttendeeTakes()
     {
         var t = DateTime.UtcNow; var a = new QuizAttempt { QuestionStartedAt = t };
-        QuizEngine.Advance(a, Qs(), t.AddSeconds(13));
-        Assert.Equal(1, a.CurrentIndex);
-        Assert.Null(a.Answers[0].SelectedIndex); Assert.False(a.Answers[0].IsCorrect);
-        Assert.Equal(0, a.Score);
+        Assert.False(QuizEngine.Advance(a, Qs(), t.AddSeconds(13)));
+        Assert.Equal(0, a.CurrentIndex);
+        Assert.Empty(a.Answers);
+        Assert.Null(a.FinishedAt);
     }
 
     [Fact]
-    public void LateAnswerIsRejectedAndCountedWrong()
+    public void LateAnswerStillCounts()
     {
         var t = DateTime.UtcNow; var a = new QuizAttempt { QuestionStartedAt = t };
-        var ok = QuizEngine.Answer(a, Qs(), 1, 1, t.AddSeconds(30));
-        Assert.False(ok); Assert.Equal(0, a.Score);
-        Assert.NotNull(a.FinishedAt); Assert.Equal(2, a.Answers.Count);
+        var ok = QuizEngine.Answer(a, Qs(), 1, 1, t.AddSeconds(300));
+        Assert.True(ok); Assert.Equal(1, a.Score);
+        Assert.Equal(1, a.CurrentIndex);
+        Assert.Null(a.FinishedAt);
     }
 
     [Fact]

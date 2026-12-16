@@ -366,10 +366,9 @@ public class QuizService(IQuizRepository quizzes, IEventRepository events, IRegi
             };
         }
         var q = qs[a.CurrentIndex];
-        var left = Math.Max(0, (int)Math.Ceiling((a.QuestionStartedAt.AddSeconds(q.Seconds) - now).TotalSeconds));
         return new QuizStateDto
         {
-            Finished = false, Index = a.CurrentIndex, Total = qs.Count, SecondsLeft = left, ExitCount = a.ExitCount,
+            Finished = false, Index = a.CurrentIndex, Total = qs.Count, SecondsLeft = 0, ExitCount = a.ExitCount,
             Question = new CurrentQuestionDto(q.Id, q.Text, JsonSerializer.Deserialize<List<string>>(q.OptionsJson), q.Seconds, q.ImageUrl),
         };
     }
